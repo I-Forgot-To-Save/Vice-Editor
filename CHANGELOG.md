@@ -1,0 +1,380 @@
+# Changelog
+## v0.66
+- **README tour**: screenshots of every page with what each one does (docs/screenshots, shipped with the release).
+- Credits: Earth Onions (GarlicSaves, GarlicTransfer) and alfizari (ASAV/JSAV decryption and encryption).
+- **Shareable presets** (Overview › Presets): Make preset… picks steps (money, ammo, consumables, cheats, map,
+  challenges, cleanup, shooting ranges…) plus amounts (set an account, stash) and keeps it in ★ My presets.
+  Copy code turns any preset into a short VICEPRESET1: text code; Paste code… applies or keeps a code someone sent.
+  Codes hold only steps and numbers, never save data, and only known steps with valid values are accepted.
+  "All slots" applies a preset to every slot of the opened save (each slot keeps its own undo).
+- **Outfit codes** (Wardrobe › More): Copy outfit code / Paste a code… puts a shared outfit (VICEOUTFIT1:) into an
+  empty outfit slot. Vehicle codes (VICECAR1:) can be pasted in the same box.
+- **Search everything** (the search button / Ctrl+K): besides pages, it now finds what is in the open slot, in folders:
+  money, pocket/tools/storage items, ammunition (per character), weapons, vehicles, outfits, every clothing item,
+  unlocks and cheats, collections, collectibles, challenges, completion rows, shooting-range courses, condition
+  fields and on-screen stats. Pick a result to open its page on that row (or with its name in the page filter).
+- **Saves ▾ list**: name a slot without opening it (select it, type in "Name the selected slot…", Enter); the filter
+  now finds your slot names (and slot summaries) and opens the matching save with only those slots shown.
+- **No console**: double-clicking app.py no longer leaves a console window (the editor hides a console opened just
+  for it); "Vice Save Editor.pyw" is a console-free launcher too.
+- **Safehouse stash** (Money › Safehouse stash…): set the cash in the safehouse stash, up to its 20,000 limit. Only
+  a stash that already holds cash is changed (put some in, in game, first). Box F03AF3B9 under property_storage.
+- Big bank tooltip and KNOWN_ISSUES now carry Save Garage's caution (only a box's first row is spent; many rows stutter).
+- **Strength fix**: changing the strength level now also sets muscle mass to match (4 per level: level 3 -> 12, top
+  -> 16), as every game-written save has it. Before, mass stayed 0 and contradicted the level (found via Neon Tide 0.5.16).
+- **No console left open**: start.bat now starts the editor without a console window and closes at once.
+- **Name your saves**: type in the "Name this save…" box beside the slot dropdown (Enter or clicking away saves it;
+  clear it to remove the name), or type over the dropdown's text, or right-click a slot in Saves ▾ › Name this slot…. Names show in the dropdown, the Saves ▾ list (bold)
+  and on the Save slots page ("Before the heist — Manual save · SARC0003"). A name follows the slot and the
+  moment the game saved it, so it survives renaming or re-exporting the ZIP. Stored in Vice Names\save_names.json.
+- **Money safety fix**: statistic 274 holds a character's cash + checking. In extended mode each could be set up to
+  2,147,483,647, which pushed 274 past the 32-bit limit (up to 4,294,967,294 on the sample). Such edits are now refused
+  with a clear message and nothing is staged. Found by auditing against Save Garage 1.37's money write rules.
+- **Max consumables** (Overview › Quick cheats; also part of Fill up): raises carried Adrenaline, Cigarettes, Macizo
+  Cigar and Zombix to the most a character carries (game pocket limits 3/40/3/5). Existing records only; amounts
+  already above the limit are left alone.
+- **Shooting ranges, course by course** (Completion › Shooting ranges…): gold chosen courses; bronze/silver/gold/
+  total counters per range, location, tier and overall are recounted (rule matches a game-played save exactly).
+  The "Shooting range gold medals" checklist row and "Apply realistic completion stats" now gold the 42 courses
+  instead of only setting the counter to 42 (which left every course at no medal).
+- **Plates** laid out like the game's (3 characters, 2 blanks under the state emblem, 3 characters: 704 of 941
+  plates in unedited saves): typing ABC123 or ABC 123 writes ABC  123, so no letter hides under the emblem.
+- **Copy saved outfits from another slot** (Outfits, experimental): fills this slot's empty outfit slots with the
+  other slot's outfits for both characters; duplicates and the worn outfit are left alone. Game clothing ids only.
+- Radio: the hidden station is named (The Vault Radio, from the refreshed GTA VI hash DB radio catalogue).
+- Hash DB names refreshed (2026-11-30 tables; +1 stat name). Script globals (C5C89169) still have no public names:
+  1 coincidental hit in 2.42M community names.
+## v0.65
+- **Weapons**: parts without an in-game name can now be swapped too (labelled from their internal name); on the sample
+  save the number of changeable parts went from 107 to 288 of 457.
+- Character condition **Both** tab: relationship score (0-100) and level (0-3) are editable; Max all on Both maxes them.
+- Fixed: redrawing the Character condition form or the money cards opened dozens of stray windows.
+- Money & banking: the advanced option checkboxes are hidden (defaults kept: bank history stays consistent).
+- Vehicle spaces limited to the ones the game uses (0, 1, 2, 13; the game gives them no names).
+- **Saves panel** (toolbar › Saves ▾): choose your default saves folder once. Every decrypted save in it and its
+  subfolders is listed, newest first: ZIPs and folders whose sdimg_* folders hold slot files (loose slot folders
+  count too; only those folders are loaded, never the whole folder). Encrypted saves (sdimg_* files, or "enc" in the
+  name) are skipped. Expand a save for its slots: each shows its PS5 subtitle (e.g. "Cooties") at once, then who
+  you play as, in-game date, bank, cash and hours played (read in the background, about 50 ms per slot).
+  - **Open** (double-click) opens that save on that slot.
+  - **Import into current slot** copies a slot from another save into the slot you have open (staged, undoable).
+  - **Copy current slot here…** writes a NEW copy of another save with one slot replaced by yours.
+- Fixed: opening a folder that holds slot folders next to other files (e.g. Downloads) tried to load everything and
+  stopped at the 256 MiB limit; only the sdimg_* slot folders are read now.
+- **Faster**: opening a 16-slot ZIP and showing the Overview takes about 1.2 s instead of 3.6 s (a byte-level save check
+  replaces a slow deep comparison; time played is read directly; the theme is applied once); Game data opens in a
+  fraction of a second instead of 2.5 s.
+- Money cards reflow to 3, 2 or 1 per row with the window width.
+- Fixed: a vehicle-space lookup that never matched hex labels; a stray accent line on the Overview; the Unlocks page
+  notice described the old unlock method.
+- README: new "Moving saves to and from the PS5" tips (account ID, delete the old save first).
+- **App icon** now shows on the taskbar and in every window (Windows app ID set at start-up).
+- **Search palette** (Ctrl+K) closes when you click anywhere outside it.
+- **Sidebar drop-downs**: Money, Pocket & tools, Weapons, Wardrobe and Vehicles have a ▸ button that lists what this
+  save holds; click an entry to jump to it. Lists are read only when opened, so start-up is not slower.
+- Page titles removed to give the tools more room (the breadcrumb at the top still names the page).
+- **Money & banking** shows every balance as a card (bank checking, family savings, each wallet, DaCity Coin) with
+  Max and Set on each.
+- **Pocket & tools** grouped into categories (Health & boosts, Drugs & smokes, Valuables, Data & cards, Keepsakes (Zombix counts as healing);
+  Break-in, Electronics, Fishing lures, Gear; Food, Drinks) with a chip per category.
+- **Character condition**: Lucia | Jason | Both tabs, every field editable at once (Apply changes), plus **Max all** and
+  **Push past max** (health / armour to 1,000 and every pocket item the character carries to 999; experimental).
+- **Vehicles**: the special-version column names the car's preset (280 named presets, e.g. Firebug Dominator); move a
+  car to another space; **Copy share code** packs a car (model, preset, parts, plate) into a text code and **Insert
+  from code…** adds it to a storage as a new car (experimental, untested on a console).
+- **Fix (likely corruption cause): Unlock all cheats / unlocks.** Each unlock block holds an id list and a
+  same-length state list. Old versions appended ids to 6DF5D2CF without a state (and moved ids out of 7F587594),
+  so the two lists no longer matched. That was the only structural fault found in a corrupt test save, and the only
+  console copy with unequal lists was corrupt too. Unlocking now sets state bit 2 in place, the
+  method Save Garage / EizoVoid tested on a PS5. Ids are never added or moved.
+- Export safety net: side-by-side arrays that had equal lengths must still match, or the export is refused.
+- **New Wardrobe page** (was Outfits): Lucia | Jason switch, a Wearing now card (active outfit + other equipped
+  items), the 31 outfit slots with automatic names from their clothing (rename them; names are kept in a names file
+  beside the editor, not in the save), the clothing in each outfit with an Unequip button per piece, and Quick equip:
+  search 2,700+ named garments for that character and equip with a double-click. Wear this outfit, Swap with,
+  Copy over, Save / Load outfit. Advanced tools (kits, equipped-record donors, labels) moved under More.
+- Clothing names: 2,713 garment codes (joaat-verified, from Neon Tide's table) shown as readable names, e.g.
+  "Denim pants · style 43, colour 5". The wording is built from the game's internal codes.
+- 872 more joaat-verified names (weapon mods, wardrobe slots, vehicles, collectibles) found in Save Garage and Neon
+## v0.64
+- Removed the JSON editor tab. Research tools now lists saved script blocks and compares mission and activity flags between slots.
+- Added verified hash names for clothing, save sections, fields, inventory slots, and robbery locations.
+- Completion includes experimental single-hoop scoring and a read-only robbery and fencing report.
+- Save validation identifies misconfigured `chives.dat` and `chives.json` companions by slot.
+- Season now also sets the weather cycle the game pairs with that season (Spring/Autumn/Winter; 79/79 owner
+  snapshots never mix them). Earlier versions changed only the season. Summer: cycle left as is (no game example).
+- Presets: **Payday** (money to normal limits, carried ammo to each type's cap) and **Clean slate** (Fresh start +
+  Ghost protocol). No experimental steps.
+- Verify re-encryption return now also reports slots rebuilt at the wrong size (the "corrupt" cause) and save files
+  the round trip changed that the editor never edits (Player, settings).
+
+## v0.63
+- World & location › World resets: **Clear police heat (experimental)** resets police heat requests (block
+  138C815F) to the empty one-entry shape the game writes when nothing is active (74 of 79 owner snapshots).
+
+## v0.62
+- Look: the window frame follows the theme (dark title bar on dark themes, Qt 6.8+). Undo/Redo and Language are
+  compact icon buttons, so the toolbar fits on one row and every page gains vertical space. "No unexported changes"
+  is a quiet line instead of an outlined bar (unexported changes still show the bright badge). Save / JSON editor is
+  a segmented control.
+- Tables: raw ID columns (Record ID, Payload ID, Preset ID, Stat ID, Item hash, Container ref) show only with
+  Show advanced tools on; Inventory keeps its own technical-columns switch. Amounts and other numbers are
+  right-aligned, headers included.
+- Sidebar footer: divider, readable margins, quieter credit line.
+- Console: silenced Qt 6.12's six harmless "Failed to create a precise timer ... downgrading to a coarse one" lines
+  at startup (raised inside Qt's dropdown sizing). Only that notice is filtered; other Qt messages still print.
+
+## v0.61
+- Validate save slots warns when a manual slot's console copy is not exactly the size its header declares. Every
+  game-written manual slot is exact; slots rebuilt outside the game with extra bytes are the ones reported corrupt.
+  Workaround: put edits in the autosave (memory.dat), load it in-game, then save to a manual slot from the game.
+- Export › Autosave ZIP for console (safest): exports the current slot, with its edits, as the autosave folder only.
+  Load the autosave in GTA VI, then save to a manual slot from the game. Manual slots on the console are untouched.
+- Warnings on the whole-ZIP and manual-slot exports: re-encryption rebuilds manual slots at the wrong size.
+- Challenges: completing a challenge now also clears its progress tracker, exactly as the game does (every
+  completed challenge in game-written saves has an empty tracker). Challenges completed by earlier edits are repaired
+  the next time you complete them. This is why some challenges looked "not completed" to testers.
+- Removed the retired checkpoint module (sessions.py, unused since v0.24) and its old checks.
+- Collectibles: marking trading cards found now also updates the game's trading-card counter (numcollected /
+  collectiblecards), which the game keeps equal to the cards found. Testers saw collectibles as not working because
+  the count did not move.
+
+- Maintenance: lint pass (ruff 0.17, vulture 2.16). Removed 4 unused helpers, unused imports and a stray variable;
+  closed a file handle the game-data index left open. Tested on PyQt6 6.12.1 (latest) as well as 6.7: no
+  deprecation warnings. A timing-sensitive UI check now waits for the page to settle.
+- Updated to PyQt6 6.12 (Qt 6.12 LTS). requirements.txt now pins PyQt6>=6.12,<6.13: Qt 6.13 drops Windows 10, and
+  6.12 supports Windows 10 version 1809 or later.
+- `--selftest SAVE REPORT.txt`: opens SAVE in the real window, visits every page, writes a report and exits 0/1.
+  Use it to check a packaged build on any PC (the windowed .exe has no console).
+
+## v0.60
+- Overview › Presets: one-click bundles applied as a single undoable edit. Fresh start (clean up, vehicle upkeep,
+  death & arrest stats), Ghost protocol (gang retaliation, store alarms, cheat flags, business cooldowns), Garage day
+  (vehicle upkeep, deliveries), 100% progress (challenges, collectibles, realistic stats, map, cheats, photos, radio).
+  Presets never include experimental actions.
+- Character condition › Heal wounds & blood (experimental).
+
+## v0.59
+- "Apply realistic completion stats" now uses values from a game-written 100% save (proven by its console copy).
+  The previous values came from an editor-made save that was never shown to load. Challenge counters and the overall
+  percentage are not copied: challenges are completed separately so flags and counters stay in step.
+- Completion: "Unlock phone photos" unlocks the 50 phone photos the game has been seen to unlock, in the albums the
+  slot already has.
+- Completion: "Unlock radio" adds the hidden radio station and unlocks the 105 tracks the game has been seen to unlock.
+  "Unlock arcade (experimental)" sets an arcade flag the game has not yet been seen setting.
+- Podcasts: all 20 episodes are already present in every save, so there is nothing to unlock.
+- World & time › World resets: expire store and crime-business cooldowns (robbery history kept), clear gang
+  retaliation, clear store alarm history, and reset today's vehicle deliveries. Each moves the save to a state the
+  game reaches by itself as time passes.
+
+## v0.58
+- Character condition: "Clean up Jason & Lucia" clears dirt, sweat and wet clothes/hair; "Clear death & arrest stats"
+  and "Clear cheat flags" reset those counters to 0.
+- World & time: choose the season (Spring, Summer, Autumn, Winter), and Skydive (+1,000 m) / HALO jump (+2,500 m)
+  launches from your current position.
+- Scooter Bros: "Clear repair bills & impounds" for personal vehicles.
+- Every value written is one the game itself writes in real saves (Summer asks first: not yet seen in a save).
+
+## v0.57
+- Named thousands of previously-unlabelled statistics and inventory items using the GTA VI community hash database
+  (names shown on the Stats and Items pages). Only names proven correct by their own hash are used, and the editor's
+  own verified names always take priority. Some newly-named stackable items became editable as a result.
+
+## v0.56
+- Opens the console's own ASAV story saves. Dumps that hold only ASAV files (no decoded JSAV) now open, view only:
+  the editor can read ASAV but cannot build the signed file the game checks. Copy their data into a normal slot.
+- Validate save slots now compares each slot's chives.dat (the console copy) with the opened save and says whether it
+  matches (unchanged since the dump) or differs (edited after the dump).
+- Fixed: the release copy was missing the assets folder, so the bundled icons never shipped.
+
+## v0.55
+- Added Save (Ctrl+S) with a verified original in Vice Backups, gym membership and meditation actions, experimental Strength/Cardio/Focus edits, Validate save slots, Fill up everything, plate editing, re-encryption ZIP exports with a return check, field-name search in the JSON editor, and a native app builder.
+- Tests updated for inline cell editing (Stats, Money), inline part pickers (Vehicle mods), the 7-entry Export menu, donor weapon names, stacked money in Quick cheats, and saves that already hold every ammo type.
+- Fixed: on the Stats page, long "For" / "Who / where" texts could squeeze the Statistic name column to a sliver in narrower windows.
+- Checks now skip ZIPs that contain only wrapped (ASAV) story data instead of failing on them.
+
+## v0.51
+- Added a reference completion-stat preset and removed oversized Stats bulk presets.
+
+## v0.50
+- Integrated compatible weapon donor records, variant names and shared flags, and fog schema validation.
+
+## v0.49
+- Added hash-verified collectible and garment names, coordinate display, and named save field labels.
+
+## v0.47
+- Added weapon and variant actions, searchable selection dialogs, exact Scooter Bros navigation, and extended item quantities.
+
+## v0.46
+- Added Completion target filling, visible picker arrows, inline vehicle and outfit selection, and Overview progress actions.
+
+## v0.45
+- Added multiple-slot copy and a 9,999,999 ammo preset.
+
+## v0.44
+- Expanded Completion editing, scoped Stats presets, achievement and goal flags, collectible handling, and categorized catalog pickers.
+
+## v0.43
+- Made active-player health and relationship values editable in Character Condition, with expected ranges shown alongside.
+
+## v0.42
+- Added blank manual-slot ZIP export, checking recovery, inline editing, progress bulk actions, vehicle storage and fitted part improvements, language packs, and bundled icons.
+
+## v0.41
+- Added the weighted 35-requirement completion checklist, a challenge completion preview, and a read-only trophy tracker view.
+- Added character condition fields and a read-only named preview for raw JSON blocks.
+- Added optional verified backups of the opened source before GUI export.
+
+## v0.40
+- Vehicle model swap offers every vehicle class (265 models, incl. Rhino Tank / LAZER / Buzzard / Valkyrie / boats); `vehicles.is_special` warns for non-road ones. Evidence: a tool-made Rhino Tank (plate RHINO 01) is stored in `(2).zip`.
+- Ammo: item_data.AMMO now lists all 32 slotid_ammo items (8 without English text); `ammo.add_all`, GUI button, CLI `--add-all`.
+
+## v0.17
+- Added per-snapshot undo/redo, exclusive atomic export, SHA-256 source verification and deduplicated local original backups.
+- Added worker-thread loading, exports, deep research and mapping registry, with busy-state UI safeguards.
+- Added registry of 26 observed structures/properties and confidence levels.
+- Added export validation for embedded binary CRC and counted section lengths.
+- Remember window geometry; include roadmap and known issues.
+- No new gameplay writes; preserve existing experimental functionality.
+
+## v0.16 and earlier
+See README.md for historical release notes and research findings.
+
+## v0.18
+- Source-bound local checkpoints for staged changes and raw JSON drafts, with a one-second debounce and close/open flush.
+- Restore validates all snapshot fingerprints and block identities before applying any recovered data.
+- Compare external archives in a background worker, retaining all snapshots and duplicate-key occurrences for block comparison.
+- Reject truncated counted binary sections.
+
+## v0.19
+- Game-format JSON writer: six-decimal floats with original-token reuse. All blocks round-trip byte-exact, and edits change only the edited values. 16-byte padding, never shorter than the original.
+- Type guard on staging: int→float coercion where the game stored floats; other scalar type changes rejected. Coordinates are stored as floats.
+- Money v2: capacity-aware account totals, statistics/ledger mirror sync, optional capacity-box insertion, Max button, per-edit log.
+- Export slot for re-encryption: single-folder workspace ZIP with byte-identical companions.
+- Built-in JOAAT dictionary (43 names), Slot column labels, ammo_revolver and ammo_mg.
+- Mapping registry: 6 new entries (money hierarchy, slot capacity names, stats IDs, ledgers).
+
+## v0.20
+- vice_cli.py: info / money / ammo / stats, guarded new-file outputs, workspace export, dry run.
+- Character labels: C0000002 likely Lucia, C0000003 likely Jason (ledger model-hash correlation). Overview shows balances.
+- Inventory section labels (Vehicles, Weapons & tools, Wardrobe, Characters); 3 more names (currency_container_wallet, slotid_owned_weapons_0, vehicle_storage_personal).
+- Raw cash edits on account records are redirected to Money & banking.
+- Experimental "Add missing ammunition type" (GUI and CLI).
+- Statistics page with search and staged value edits.
+- Original-backup browser with verified restore-to-new-file; backup name sidecars.
+- Session lock file per source checkpoint, with takeover prompt; checkpointing pauses after a takeover.
+- Forensics and inventory audit moved to the background worker.
+
+## v0.21
+- Vehicles page and `vice_cli.py vehicles`: storage/slot/model/record/plate listing; plate editing with CRC-32 recomputation.
+- review.py: semantic change summary in Review changes and CLI output.
+- World: copy position from another snapshot; named position bookmarks.
+- Inserted rows use save-wide unique identifiers.
+- Windows-safe CLI output encoding.
+- Registry: vehicle record, CRC and vehicle→record reference entries.
+- Clock: month field is 0-based (fix: previously displayed and written one month off); Unix timestamp copy (EC2A7CE9/98775F68) synced; real-world save time shown.
+- Money: apply to all open snapshots; toolbar "Export all edited slots…" (one workspace per slot).
+
+## v0.22
+- Fill up within limits (Overview, `vice_cli.py fillup`); never inserts records.
+- Statistics: time played (139, ms; total = Lucia + Jason) and event timestamps (28) labelled with readable values; time played on Overview and in `info`.
+- Friendly explanations for ASAV/chives/metadata/encrypted files.
+- Stricter float-token capture (six decimals only).
+- CLI `--slot all` for money and fillup (full ZIP or one workspace per slot).
+- Blank licence plates rejected.
+- Money box breakdown and addable boxes on selection; undo/redo tooltips; descriptive block labels.
+- review.compare and `vice_cli.py diff`: semantic differences between any two saves, including inventory records added/removed/changed.
+- Save comparison: readable summary against an open snapshot or another file.
+
+## v0.23
+- Names from the game's own data files (the game's text tables): 70 item/slot names found as literal strings, including 46 of the 50 weapon/tool hashes (`weaponspec_...`), weapon kits, vehicle presets, three ammunition types and five tools. `names.GAME_DATA`.
+- 20 inferred names (dictionary matches confirmed by save context), e.g. wardrobe slots (`slotid_wardrobe_footwear_01`), `container_locker`, `garage_impound_01`. Shown with "(inferred)". `names.INFERRED`, `names.evidence()`, `names.display()`.
+- Inventory: Name and Slot columns widened; every table cell has a tooltip with its full text.
+- Fix: Inventory "Container ref" header and Slot names were clipped.
+
+## v0.24
+- In-memory editing: the opened file is read once and kept in memory; exports (JSAV, ZIP, slot workspace, all slots) read the original from memory (`storage.zip_source`, accepted by `research.export_package` and `workspace.export_workspace`). Nothing is written until an export.
+- Removed from the GUI: recovery checkpoints, the session lock file, original backups and the Original backups browser. (`sessions.py` and the backup helpers in `storage.py` remain as tested library code; the GUI and CLI no longer call them.)
+- Unexported-edit tracking (`Window.unexported()`); Close and Open warn before discarding unexported edits.
+- Fix: `KeyError: ''` after Open when a dialog appeared during completion. Background job results/errors are held until the worker thread has finished (`finish_job`). Open lists the snapshots in the same step as loading them; `update_state()` ignores an inconsistent slot.
+- `update_state()` no longer reads the save file from disk (`is_zipfile`) on every edit.
+
+## v0.25
+- In-game display names: `names.GAME_TEXT` (236 entries) and `names.text()`, from the English text tables in game data and the story pack's English table (game data, nested archive 000122). The text key equals the item hash in the save.
+- Inventory: new **In-game name** column; Name is left blank (not "Unknown") when an in-game name exists; column widths adjusted.
+- Vehicles: `vehicles.vehicles()` rows carry `model_name`; the Vehicles page and `vice_cli.py vehicles` show it.
+
+## v0.26
+- `review.purchases(before, after)` / `purchases_text()`: added records in creation order (record identifier), grouped into events (runs of consecutive identifiers), with in-game name, identifier name, slot, parent and quantity.
+- CLI `purchases` with `--labels` (pair events with a shopping list) and `--csv` (new file only).
+- GUI: Save comparison › New records since an older save (name purchases)… (background job).
+
+## v0.27
+- UI redesign (`ui.py`): theme, grouped sidebar (`nav_buttons` drive the hidden logical `self.nav` list, so page numbers are unchanged), start screen with drag-and-drop (`open_path`), dashboard tiles (`fill_dashboard`), snapshot picker with friendly names (`SlotBox`: display text friendly, `currentText()` still the snapshot key), unexported-changes badge, single Export menu (QActions keep the `zip_button` / `workspace_button` / `workspace_all_button` names), plain-language labels and notices, left-aligned table headers.
+- Inventory: section filter, technical columns hidden by default, character names; Ammunition: character names and the game's ammo names; Vehicles: Vehicle / Plate / Stored at / Space / Record with friendly storage names.
+- Names: `property_starlet_garage`, `property_oceanbeach_garage_sb_03` (literal strings in story-pack metadata).
+
+## v0.28
+- New modules: `unlocks.py` (blocks 6DF5D2CF unlocked ids / 7F587594 known ids + state; unlock/lock keep them disjoint and stage together), `discoveries.py` (block DBF71C51 collection lists by type), `character.py` (active character in E528FE31 and EC2A7CE9), `missions.py` (read-only report of tracker block 940E954D), `catalog_data.py` (generated: 118 unlocks, 8 garages, 56 collections / 1,010 entries, 182 road-vehicle models, 228 mission titles).
+- `inventory.set_quantity` / `quantity_editable` / `parent_uids`: amounts of named, non-container main-table items (not cash, not ammo), 1 to 99.
+- `vehicles.swap_model` / `swap_models` / `model_name`: change a stored vehicle's model to a road vehicle from the game lists.
+- UI: Overview quick editor (money, character, date and time, unlock all cheats, complete collections); Unlocks & cheats and Collections pages (nav pages 10 and 11); Inventory "Only things I can change" filter and amount editor; vehicle model swap; Missions and activities report; advanced-tools toggle (persisted).
+
+## v0.29
+- `money.Account.nonstandard`: boxes with several cash rows are read (summed) instead of raising; such accounts are read-only (`set_balance` refuses with an explanation; Fill up skips them; CLI, Money page and Overview mark them).
+- `Save.build()` pads to 16 bytes after extending to the original length (fixes unaligned output for unaligned inputs).
+- `world.coords` accepts copies within 5 cm (`COORD_TOLERANCE`); game-written autosaves differ by about 2 mm.
+
+## v0.30
+- `weapons.py`: `loadouts()` (weapon → attachment container → part records, with type, in-game name and valid replacements), `options()`, `set_part()` (same category only; compatible with the weapon or a global category; refuses shared slots and parts already fitted; changes only the item id).
+- `weapon_parts_data.py`, generated by `research/name_search/gen_weapon_parts.py` from the decoded weapon metadata (game data): 11 labelled part categories, 760 part ids (305 with English names), compatible-part lists for 72 attachment containers. Ids, categories and names only.
+- GUI: **Weapons** page (nav page 12, sidebar under Edit). CLI: `weapons` (list, `--choices`, `--set`).
+
+## v0.31
+- `vehicle_mods.py`: `mods(save, group, vehicle_uid)` (fitted kit parts with mod type, display name and options), `options()`, `option_name()`, `set_mod()` (same kit only; refuses shared slots, duplicates on one vehicle and wrong vehicle; changes only the item id).
+- `vehicle_parts_data.py`, generated by `research/name_search/gen_vehicle_parts.py` from game data (RSC; read as raw 72-byte records) and the story-pack item definitions: 1,047 option lists, 4,659 part ids, 66 mod types (game text), 2 ambiguous parts excluded.
+- GUI: Modifications table and Replace-with picker on the Vehicles page. CLI: `vehicles --mods` / `--mod`.
+
+## v0.32
+- `inventory_tree.py`: game-layout insertion. `walk()`, `check_walk()` (preorder row order, contiguous subtrees, tables in walk order, root is its own parent), `subtree_end()`, `insert()` / `insert_group()` (new records at the end of the parent's subtree, ids from the save-wide maximum in preorder, every table re-laid out, values stored signed/unsigned like their column; refuses mixed columns).
+- `money._add_row` now delegates to `insert_group` (ammo and money boxes keep the game layout; previously the row-order entry was appended at the end). New `flag` argument (default False, as the game writes on cash, boxes and ammo).
+- `weapon_add.py` + generated `weapon_add_data.py` (`research/name_search/gen_weapon_add.py`, `build_recipe.py`, `item_templates.py`): 63 addable weapons; `catalogue()`, `characters()`, `owned()`, `add()`.
+- GUI: Add weapon / Add all missing on the Weapons page. CLI: `weapons --addable/--add/--add-all/--character`.
+
+## v0.33
+- `item_add.py` + generated `item_data.py` (`research/name_search/gen_item_data.py`, `research/fits.py`): stack limits for 3,298 named items (`LIMITS`), pocket (72), tool (23) and safehouse-storage (64, slot D140C7B7, containers in `STORAGE_CONTAINERS`) lists; `places()`, `held()`; `limit()`, `max_amount()`, `characters()`, `carried()`, `catalogue()`, `add()` (insert or set amount).
+- `research.AMMO` extended from the game data (`item_data.AMMO`): 24 types, ammo_mg cap 200; `research.ammo_key()`; CLI `ammo --set/--add` accept English names (`0:frag_grenade=max`).
+- `inventory.max_quantity()`; `set_quantity` and `quantity_editable` use the game limit (fallback 99; unlimited -> 999; non-stacking items not offered).
+- `weapon_add.variants()` / `unlock_variants()` + `KITS` in `weapon_add_data.py`: 121 named variants on 46 weapons, inserted as one record under the weapon (flag False).
+- GUI: Pocket & tools page (nav page 13); Variants column and unlock buttons on the Weapons page. CLI: `items`, `weapons --variants/--unlock-variants`.
+
+## v0.34
+- `theme.py`: style sheet, `BrandMark` (painted logo), `NavTree`/`NavSection`/`NavItem` (collapsible sections, pages, sub-menus; `show_page(page, sub)`), `ChipBar` + `FlowLayout`, `CommandPalette`, `glow()`. `ui.py` keeps the v0.27 sheet and helpers.
+- `app.py`: navigation tree drives the hidden logical `nav` list (page numbers unchanged; `nav_buttons[page]` are the tree buttons); `nav_pick(page, sub)` routes sub-menus and chips (Unlocks category, Collections group, Pocket/Tools/Storage); breadcrumb (`crumb`), `page_names`; Ctrl+K palette; Player model page (nav page 14: `refresh_model`, `filter_models`, `apply_model`).
+- `character.py`: `models()`, `model_name()`, `current_model()`, `set_model()` (experimental); `_write()` uses a fixed sign per field (script copy signed) — fixes Jason -> Lucia switches.
+- `ped_data.py` (generated by `research/name_search/gen_ped_data.py` from metapeds.#mt): 261 named ped models.
+
+## v0.35
+- `themes.py`: theme engine. `THEMES` (5 designs as token sets: colours, body/heading fonts, radii, letter spacing, upper-case headings), `CHARACTER_ACCENTS`, `TEMPLATE` (style sheet with $tokens), `build_style()`, `use()` / `CURRENT` for painted widgets.
+- `theme.py`: colours read from `themes.CURRENT` (`C` maps old names to tokens); `STYLE` = default theme sheet.
+- `deck.py`: `DeckView` (3D ring of page snapshots over a frosted backdrop; wheel/keys/click), `PageTurn` (3D transition), `frosted()`.
+- `app.py`: ◐ theme menu (themes, accent follows character, 3D page turns; persisted in QSettings), `apply_theme()` (cached; re-applied by `update_state` so the accent follows the snapshot), headings remember their title for all-caps themes, `deck_cards()` / `open_deck()` (Ctrl+Space), `navigate()` wraps `navigate_core()` with the page turn, compact header icons.
+
+## v0.36
+- `map_reveal.py` + generated `map_data.py` (`research/name_search/gen_map_data.py` from game data 000271 and 000684): `found()`, `status()`, `reveal()`. Unknown entries are kept as they are.
+
+## v0.37
+- `challenges.py`: `GROUP_NAMES` (348D4BE2 = AchievementsSP, by JOAAT), `TRACKER_KINDS`, `describe()`, `trackers()` (the 132 non-story entries with the statistic each tracker counts, named via `stat_names_data`). `complete()` now also raises trackers of ChallengesCompleted · <group> / total (Story000 scope, count kind) that held the old counter (`_sync_trackers`), as the game did.
+- GUI: read-only "Achievement and goal trackers" table on the Challenges page (`track_table`).
+
+## v0.38
+- `money_data.py` (generated by `research/name_search/gen_money_data.py` from `templates.pkl` + `item_data.LIMITS`): `CASH_SLOTS` (24 cash slots and limits), `BOXES` (44 money boxes -> cash slot, limit). `money.SLOT_CAPACITY` adds every game-data slot; empty boxes get their game capacity for display.
+- `money.py`: stacked boxes (several cash rows, all slots known) scan row by row (`Account.stacked`) and are editable; big bank (`set_balance(..., big=True)`, `plan(..., big)`, `Account.maximum(.., big)`): checking up to `BIG_LIMIT` 999,000,000 via 1,500,000 rows (slot 33AFF5CF) in one DB44180C box, inserted in one `insert_group` call (game layout kept). Fixed: big-bank maximum capped at the limit, not the row capacity.
+- GUI: "Big bank" checkbox on the Money page (`money_big`, `_money_big`, `_money_max`). CLI: `money --big-bank`; `info` says "note" instead of "READ-ONLY" for editable stacked accounts.
+- `theme.FastTable` / `RowsModel`: model-backed table (only visible rows painted) used for the Stats page (`table(..., fast=True)`; `fill()` resets the model). Showing all 23,760 statistics: 5.7 s -> 0.04 s; an edit with the full list open: 0.5 s. Style sheets now select `QTableView` (covers both table kinds).
+- `app.install_hang_watchdog()`: faulthandler prints all thread stacks to the console if the event loop stalls for 20 s (no file writes; inactive under pythonw).
+- Money page labels stacked accounts "(stacked rows from another tool)" instead of "read-only".
+- `theme.SearchCombo`: searchable dropdown (contains-match completer, entries carry their data, optional group filter); used for vehicle models (class filter), Scooter Bros, modifications, weapon parts, add weapon (type filter), game data tables (area filter). Fixed: a filter change now updates pages listening to the dropdown.
+
+## v0.39
+- Version bump for the post-v0.38 work above (save slots, searchable dropdowns, Scooter Bros, Game data, empty wallets, encrypted-save message, Stats freeze fix, FastTable, challenge tracker sync). `make_release.py` now takes the three newest README version sections automatically.

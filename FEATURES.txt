@@ -1,0 +1,259 @@
+VICE SAVE EDITOR v0.65 - WHAT IT CAN DO
+Created by iforgottosave. Unofficial, offline story-mode editor for decrypted GTA VI saves.
+=====================================================================================================
+
+NEW IN v0.65
+- Sidebar: Money, Pocket & tools, Weapons, Wardrobe and Vehicles have a > button listing what the save holds
+  (read only when you open it). Click an entry to jump straight to it.
+- Money & banking: one card per balance (bank, savings, each wallet) plus DaCity Coin, each with Max and Set.
+- Pocket & tools: items grouped by category with a chip per group.
+- Character condition: Lucia | Jason | Both tabs, edit every field at once, Max all, Push past max (experimental).
+- Vehicles: named special versions (presets), change a car's space, copy a car as a share code and insert a
+  shared car into a storage (experimental).
+- Wardrobe page (see WARDROBE below). Cheat unlocks fixed (likely cause of corrupt saves in v0.64 and older).
+
+IMPORTANT FIRST
+- This is a research preview. No feature has been confirmed on a console yet. Keep your original
+  save, change one thing at a time on a save you can lose, and check it in game.
+- "Experimental" below means the feature adds new records to the save, or writes something the game
+  has not been seen to write itself. These are the most likely to fail on a console.
+- The editor never changes the file you open. Edits stay in memory until you export, and every export
+  goes to a new file. Undo / Redo work for every edit.
+- It works on DECRYPTED saves. Decrypting and re-encrypting is done with your own tool or service.
+
+
+SEARCHABLE LISTS
+- Long lists (vehicle models, weapons, weapon parts, vehicle modifications, game data tables) can be typed
+  into: any part of a name finds it ("ele" finds '90 Elegy). Class and type filters (Super, Muscle, Bikes;
+  Guns, Melee, Thrown) keep the lists short.
+
+
+OPENING AND SAVING
+- You must DECRYPT your save first. Encrypted saves (the raw sdimg_ / sce_sdmemory save images straight
+  from the console) cannot be opened; the editor says so and tells you to decrypt first.
+- Opens the decrypted ZIP your decryption tool or service gives back, or a single decrypted save file
+  (SARC000x for a manual save, memory.dat for the autosave).
+- Shows each snapshot in the save: manual save slots (SARC000x) and the autosave (memory.dat).
+- Opens saves changed by other editors (e.g. garlicsaves); parts it cannot safely change stay read-only.
+- Export options:
+  * Save folder for re-encryption (recommended): one save folder in the decrypted layout.
+  * Every edited save folder: the same for all snapshots you changed.
+  * Whole decrypted ZIP.
+  * Raw save file (JSAV).
+- Every export is checked first (structure, money, positions, record layout); a broken save is refused.
+- Review changes: a plain-language list of everything you changed before you export.
+
+
+SAVE SLOTS (Save › Save slots)
+- Every save in the file you opened (manual slots SARC000x and the autosave) with who you play as, in-game
+  date, bank, cash and when it was saved.
+- Copy into another slot: put one save into another slot, e.g. the autosave into a manual slot (experimental).
+- Swap two slots, or Restore original to drop the staged changes of a slot.
+- Save library: Store in library keeps a copy of any save (with a name you choose) in a folder; Put into slot
+  brings it back into any slot of the save you have open. The library folder can be chosen and opened.
+- A slot keeps its own folder and details; only the game data inside is replaced. Nothing changes until you
+  export (Export › Every edited save folder); storing in the library writes the copy straight away.
+
+
+OVERVIEW
+- Balances, time played, real save time, in-game date, active character.
+- Fill up (within limits): tops up wallets, bank (up to its current capacity), existing ammo and carried consumables (Adrenaline, Cigarettes,
+  Macizo Cigar, Zombix to the game's pocket limit; Max consumables button does only those) in one
+  step. Never adds new records.
+
+
+MONEY & BANKING
+- Bank checking, Family Savings (both shared) and each character's cash wallet (up to $20,000). A wallet at
+  $0 (the game removes its cash record) shows $0 and can be refilled the way the game refills it.
+- Bank amounts are kept inside the money boxes the game uses; the bank history (ledger) and the
+  statistics that copy your balance are updated to match.
+- Bigger bank balances (experimental): adds the game's capacity boxes - up to $2,000,000 per account.
+- Big bank (experimental): checking up to $999,000,000, using $1,500,000 cash rows in one of the game's
+  own money boxes. This is the same layout a garlicsaves-edited save showed the game loading, spending
+  from and saving again.
+- Money already changed by other tools (many cash rows in one box) can be edited too.
+- Optionally apply the same change to the autosave as well.
+
+
+AMMUNITION
+- Edit or refill every ammo type a character has, up to the game's own limits.
+- Add a missing ammo type (experimental): all 32 types in the game's ammo list, including grenades, molotovs,
+  throwables, minigun ammo and 7 types with no name in our research data. "Add every ammo type" fills them all.
+
+
+WEAPONS
+- Every weapon each character owns, with all its parts (barrel, muzzle, stock, sight, magazine,
+  finish, wood tone...).
+- Swap a part for another part the game's weapon data lists for that weapon.
+- Add weapons (experimental): any of 63 weapons (guns, melee, thrown) to Lucia, Jason or both, built
+  the way the game builds them (24 of 28 game-made weapons reproduced exactly). Weapons arrive
+  unequipped and without ammo.
+- Unlock named variants (experimental): 121 variants on 46 weapons (e.g. Neon Sunset Type 9).
+
+
+POCKET & TOOLS
+- 72 pocket items (drugs, cigarettes, jewellery, cards, snacks...), 23 tools (lockpick, bolt cutters,
+  jammers, lures, parachute...) and 64 safehouse storage items (food and drink).
+- See each character's amount and the game's stack limit; set amounts or give items to Lucia, Jason or
+  both (experimental; 9 of 9 game-made items reproduced exactly).
+
+
+VEHICLES
+- Stored vehicles by model name.
+- Outfits › Copy saved outfits from another slot (experimental): empty outfit slots get the other slot's outfits.
+- Money › Safehouse stash…: cash in the safehouse stash, up to 20,000 (existing stash cash only).
+- Presets: make your own, share them as VICEPRESET1: codes, paste codes from others, apply to one or all slots.
+- Outfit codes (VICEOUTFIT1:) and vehicle codes (VICECAR1:) share single outfits and cars as text.
+- Search (Ctrl+K) finds pages and everything in the open slot, grouped in folders (ammo, clothes, collectibles, stats…).
+- Saves ▾: name a slot without opening it; the filter finds your names.
+- Name your saves: type in the "Name this save…" box beside the slot dropdown (or right-click in Saves ▾); names show
+  in the dropdown, the Saves ▾ list and the Save slots page.
+- Change licence plates (the save's checksum is updated automatically). Short plates are laid out like the game's
+  (ABC123 -> ABC  123: the state emblem covers the middle two positions).
+- Change a car into any vehicle in the game's lists (experimental): 265 models - cars, bikes, vans, trucks,
+  service vehicles, boats, aircraft and military (Rhino Tank, P-996 LAZER, Buzzard, Valkyrie, Cargobob...).
+  Tanks, aircraft and boats are the riskiest: the game may not spawn them properly from a garage.
+- Modifications (experimental): spoiler, rims, paint, seats and more - swap the fitted part for another
+  option from the game's own list for that car.
+
+
+WARDROBE (Character › Wardrobe) - experimental
+- Pick Lucia or Jason. "Wearing now" shows the active outfit and the other items they have equipped.
+- The 31 outfit slots, each named from its clothing (e.g. "Crew-neck T-shirt + Denim pants"). Rename any
+  outfit; names are kept in a small file beside the editor, never in the save.
+- The clothing in the selected outfit with an Unequip button for each piece.
+- Quick equip: search 2,700+ named garments for that character ("denim", "sneakers", "cap") and double-click
+  to equip. Tick "Include unnamed records" to add a piece by hex ID.
+- Wear this outfit, Swap with another slot, Copy over, Save outfit / Load outfit (portable .json files).
+- More: edit equipped records from another slot, import wardrobe, clothing labels, the game's 1,423 outfit kits.
+- Clothing names are built from the game's internal garment codes (style and colour are numbers).
+
+
+SCOOTER BROS (Garage › Scooter Bros)
+- Your personal vehicles the way the game's Scooter Bros phone app manages them: which garage each one is in
+  (or out in the world), plate and last driver (Lucia / Jason), with a chip per location.
+- Change a car into another model right there (265 models of every class; type a name or pick from the list)
+  (experimental). "Plate and parts…" opens the car on the Vehicles page.
+- Some garages have no known name yet and show their id.
+
+
+LOCATION & TIME
+- Player position: type coordinates, copy from another snapshot, or use saved bookmarks.
+- In-game clock and date (all three copies the game keeps are changed together).
+- Map: shows how much of the map is uncovered (836 areas, 52 regions) and which regions are hidden.
+  Reveal the whole map or regions only (experimental).
+
+
+PLAYER MODEL
+- Switch the active character between Lucia and Jason.
+- Test field (experimental, throwaway saves only): write another ped personality (295 from the game
+  data) into the player slot. Likely unsupported by the game.
+
+
+PROGRESS
+- Unlocks & cheats: 118 named unlocks (cheats, story activities, races, arcade, drone-race payments) and
+  8 garages - unlock or lock (experimental).
+- Collections: 1,010 animals, fish, vehicles, weapons and equipment - see what you have found and mark
+  entries as found (experimental).
+- Collectibles: every collectible the game tracks (94 photo ops, 30 shipwreck and 11 dive-spot
+  treasures, 480 trading cards and more) with found / not found and the date you found it. Go there:
+  sets your load-in position to a collectible's spot (339 with a known location). Read-only otherwise.
+- Stats: all 23,760 statistics the game keeps, named from the game's own stats screen, for Total, Lucia
+  and Jason, with category chips and search. Edit any value; its type and range are kept.
+- Challenges: the 80 story challenges with their in-game titles and goals, by group. Complete them
+  (experimental); the challenge counters, progress percentage and achievement trackers update the way
+  the game updated them. The game's achievement and goal trackers are listed read-only.
+- Completion: all 35 checklist requirements, recorded and weighted percentages, a challenge-edit
+  preview, and a read-only trophy tracker report.
+
+
+INVENTORY
+- Every inventory record with its in-game name where the game has one; search and filter by section.
+- Change quantities within the game's stack limits.
+- Export the inventory as CSV.
+
+
+ADVANCED TOOLS (Show advanced tools, bottom left)
+- Statistics table (raw), Save comparison (what changed between two saves, and "purchases": records
+  added between two saves in the order they were created), Research tools (audits, forensics),
+  Raw data (JSON) editor for any block of the save.
+
+
+GAME DATA (Advanced › Game data)
+- Browse every table the editor uses, from our research: 182 vehicle models, 1,047 vehicle part lists,
+  261 peds and 295 personalities, 63 weapons and 760 weapon parts, 3,298 items with stack limits, unlocks,
+  garages, collections, 1,608 collectibles, challenges, map areas, statistics names, money boxes and more
+  (41 tables, about 20,000 rows). Search any table; see which part of the editor uses it.
+- Export database: writes the tables as a SQLite database plus one CSV per table (opens in Excel).
+- Works without opening a save.
+
+
+INTERFACE
+- Five themes, accent colour that follows the active character, 3D page turns.
+- Ctrl+K: jump to any page. Ctrl+Space: the Deck (all pages on a 3D ring).
+- Undo / Redo for every edit; the editor warns before closing with unexported changes.
+- If the editor ever freezes for 20 seconds, the console window shows where it was stuck - copy that
+  text when reporting a problem.
+
+
+COMMAND LINE (python vice_cli.py ...)
+- info       summary of every snapshot
+- money      bank, savings or wallet balances (--allow-boxes, --big-bank)
+- ammo       refill or set ammunition, add types
+- vehicles   list vehicles, change plates, modifications
+- weapons    list parts, swap parts, add weapons, unlock variants
+- items      pocket items and tools: list or give
+- map        show or uncover the map
+- fillup     top up within limits
+- stats      list statistics
+- diff       what changed between two saves
+- purchases  records added between two saves, grouped
+Outputs are always new files; the input is never changed.
+
+
+NOT POSSIBLE YET
+- Completing or resetting missions: the save's mission-completion state has not been found yet.
+- Adding brand-new cars: a car's parts are rolled at random by the game, so they cannot be made from
+  game data alone.
+- Character condition: health, existing armor, and criminal profile progress are mapped.
+  Relationship values are read-only while the story-dependent limits are unverified.
+- Clothing / outfits: most clothing items have no known names.
+- Re-encrypting or signing saves: use the tool or service you decrypted with.
+
+NEW IN v0.58
+- Character condition › Clean up Jason & Lucia: clears dirt, sweat and wet clothes/hair.
+- Character condition › Clear death & arrest stats / Clear cheat flags.
+- World & time › Weather: pick the season. Launch: Skydive (+1,000 m) or HALO jump (+2,500 m).
+- Scooter Bros › Clear repair bills & impounds.
+
+NEW IN v0.59
+- Completion › Unlock phone photos: unlocks every known phone photo in the albums this slot already has.
+- Completion › Apply realistic completion stats now uses values from a game-written 100% save.
+- Completion › Unlock radio: the hidden station (The Vault Radio) and every track the game has been seen to unlock.
+- Completion › Shooting ranges: pick any of the 42 courses and raise them to gold (with their unlock and one
+  completion); every medal counter is recounted the way the game counts them. The checklist row and the realistic
+  completion stats now gold the courses too, instead of only raising the counter.
+- Completion › Unlock arcade (experimental): sets a flag the game has not yet been seen setting.
+- World & time › World resets: expire business cooldowns, clear gang retaliation, clear store alarms, reset vehicle
+  deliveries.
+
+NEW IN v0.60
+- Overview › Presets: Fresh start, Ghost protocol, Garage day, 100% progress (one undoable edit each).
+- Character condition › Heal wounds & blood (experimental).
+
+NEW IN v0.61
+- Export › Autosave ZIP for console (safest): sends any slot to the console as the autosave; then save in-game.
+- Validate save slots warns about manual slots rebuilt at the wrong size.
+- Collectibles: the trading-card counter follows the cards marked found.
+
+NEW IN v0.62
+- Cleaner look: theme-matched title bar, one-row toolbar, quieter status line, segmented Save / JSON editor switch.
+- Tables hide raw IDs unless advanced tools are on; numbers are right-aligned.
+
+NEW IN v0.63
+- Clear police heat (experimental): World & location > World resets.
+
+NEW IN v0.64
+- Season also sets the matching weather cycle.
+- Presets: Payday, Clean slate.
+- Verify re-encryption return flags wrongly sized slots and changed settings/Player files.
