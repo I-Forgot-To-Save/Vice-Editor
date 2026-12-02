@@ -1,15 +1,46 @@
 # Known issues and limitations
 
+The editor no longer labels edits "experimental" or warns before them (owner decision, v0.67). None of
+its edits are console-verified; the risks of each are listed here. Undo works for every edit, and the original
+save is never changed.
+
 ## Current save and transfer checks
 
-- Big bank (experimental) stores money as up to 666 rows of 1,500,000 in one box. Save Garage reports that the game
-  spends only a box's first row and that very many rows can make the game stutter whenever it pays. Until console
-  test 7b is done, prefer normal Max (capacity boxes) for money you want to spend.
+- Raw save data editor (v0.74) applies no game rules: it only keeps each value's type. Changing values that other
+  values depend on (counts, list lengths, checksums inside records) can make a save the game rejects.
+- Bank history amounts (v0.74) change the account balance too; not console-tested.
+- Checking above ~$1M (v0.76) is stored as extra $1,500,000 cash rows (up to ~1,432). The game kept 666 such
+  rows in an owner save; more rows than that are not console-tested.
+- Bank history Add entry (v0.76) numbers the entry one past the newest; where the game keeps its own next-entry
+  counter is unknown, so a later game transaction might reuse that number. Not console-tested.
+- Missions (v0.71) writes the parts every mission completion shares (tracker, completion record, progress). Each
+  mission's own changes (its story-flow unlocks, script flags, news, world changes) are not written, so a mission
+  marked done may not unlock what playing it would. Marking a finished mission active again has no game example.
+  Not console-tested.
+- Phone texts replace / delete (v0.72) have no before/after game example: a replaced message keeps the old one's
+  flags (read state, sender) and its place in the conversation; deleted slots look like the table's empty slots. Bank history relabel / trim (v0.70) are not console-tested.
+- Turbo, transmission, nitrous (v0.69): only stored garage cars whose model the editor knows (others are explained in
+  the dialog). Save Garage reports the same three working on PS5; not tested by us.
+- Grant garages (v0.69) writes the records a purchase leaves but not the $0 Real Estate ledger line; not
+  console-tested. Safehouses, impound lots, edition garages and 5 garages seen only in a modded save are not offered.
+- Repair Jason's house (v0.68) writes exactly what the game wrote in the owner's before/after pair, but the
+  repaired house has not been loaded on console from an edited save yet. Lucia's relationship bonus from the
+  repairs is not added.
+- Rainy day fund (v0.68): the game data gives this box no cash limit; the editor caps it at $1,000,000. A large
+  amount has not been loaded on console.
+- Trophies (v0.67) set only the save progress behind a trophy; whether and when the game awards the PlayStation
+  trophy from it is not console-verified. Personal Best (strength 4) is experimental.
+- Unlock all clothing (v0.67) is experimental: each row matches what the game writes, but a full wardrobe has not
+  been loaded and re-saved on console by us. Save Garage reports a similar full set showing in game (PS5, 30 Nov).
+- Discover vehicles (v0.67) is experimental. Page membership comes from Save Garage's research and matched 131 of
+  132 page counters in our saves; edition/pack vehicles and 3 vehicles with uncertain names are never added.
+- Wear the vest (v0.67) needs a vest in the wardrobe (a vest kept only in a locker is refused).
+- Missed events (v0.67): reported to work on a Chapter 3 save; whether later chapters re-open it is unknown.
 - Plates on vehicles added by an editor (Vehicles › insert from a share code) may not show in game: another editor's
   PS5 test (Save Garage 1.37) found plates of added cars not working yet, while plates of game-made parked cars do.
   Change plates on cars the game itself made when you can.
 - Vice reads JSAV v3 and supported game-level ASAV. It can rebuild an edited slot’s game-level wrapper and synchronize its `chives.dat`. A decoded JSAV slot needs an original ASAV template for ASAV export.
-- Save slots and Import summary show companion identity and header checks. Validate save slots checks the wrapper integrity and story match. Verify re-encryption return compares the separately decoded return with the export.
+- Save slots and Import summary show companion identity and header checks. Verify re-encryption return compares the separately decoded return with the export.
 - When re-encrypting with a save service, the New Account ID must equal the Previous Account ID it shows; a different ID makes every file fail to load, including untouched settings.
 - PS5 container encryption and in-game loading require a console round trip. Earlier returns padded manual ASAV files past their declared length, and those slots failed to load. Validate the returned archive and check the intended slot in game.
 
@@ -31,13 +62,13 @@
   by the game itself, so it survives. Until the service fixes this: make your edits in the autosave, load the
   autosave in-game, then save to a manual slot from the game (Export > Autosave ZIP for console does the export).
   Re-encrypting a whole ZIP rebuilds every slot, so it can corrupt all manual slots on the console.
-  Validate save slots warns about wrongly sized slots.
+  Verify re-encryption return warns about wrongly sized slots.
 - v0.61 collectibles: the trading-card counter is now kept in step with the cards marked found. The general
   collectibles counter also counts pickups stored elsewhere, so it is left unchanged.
 - v0.61 challenges: completing a challenge now clears its progress tracker the way the game does, which fixes
   challenges that looked unfinished after earlier edits (complete them again to repair).
-- v0.59-v0.60 experimental actions (Unlock arcade, Heal wounds & blood) set values the game has not yet been seen
-  writing. They are never part of a preset.
+- Heal wounds & blood sets values the game has not yet been seen
+  writing.
 - v0.35 Deck and page turns are painted from page snapshots: they show each page as it was last laid out. Fonts per theme (Bahnschrift, Georgia, Cascadia Mono) come with Windows 10/11; elsewhere Qt substitutes a similar font.
 - v0.33 weapon variants are unlocked, not selected: pick the look in game. 9 of the 130 named variants are not offered (their weapon template has no single variant slot).
 - v0.33 pocket items and tools are inserted the way the game does (9 of 9 reproduced), but untested on a console. Some pocket items are story items (letters, cards, awards); giving them early may confuse missions. Limit -1 (unlimited) is capped at 999 by the editor.

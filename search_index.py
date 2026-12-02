@@ -46,7 +46,7 @@ def _money(save):
     out = [(f"{who(a)} · {names.get(a['kind'], a['kind'])}: ${a['total']:,}", MONEY, None, 'Money')
            for a in money.summary(save)]
     import stash
-    out += [(f"{r['character']} · Safehouse stash: ${r['amount']:,}", MONEY, ('call', 'edit_stash'), 'Money') for r in stash.stashes(save)]
+    out += [(f"House safe (safehouse stash): ${r['amount']:,}", MONEY, ('call', 'edit_stash'), 'Money') for r in stash.stashes(save)]
     return out
 
 

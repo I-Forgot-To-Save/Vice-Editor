@@ -207,6 +207,64 @@ def import_wardrobe(save, donor, char):
     return len(nodes)
 
 
+CAPACITY = 4095        # most inventory rows the editor lets one character hold (import_wardrobe uses the same cap)
+
+
+def _wardrobe_parts(snapshot, char):
+    """(inventory obj, group, rows, wardrobe container guid) for one character; raises ValueError when unclear."""
+    from inventory import BLOCK as inventory_block, groups, records
+    from inventory_tree import check_walk
+    obj = snapshot.block(inventory_block)
+    matches = [(i, group) for i, group in enumerate(groups(obj))
+               if group['$0x3e226822'] & 0xffffffff == _INVENTORY_OWNERS[char]]
+    if len(matches) != 1:
+        raise ValueError('This character has no unique inventory.')
+    index, group = matches[0]
+    if not check_walk(group):
+        raise ValueError('The wardrobe inventory is out of order.')
+    rows = [row for row in records(obj) if row.group == index]
+    parents = [row.uid for row in rows if row.item & 0xffffffff == joaat('wardrobe')]
+    if len(parents) != 1:
+        raise ValueError('This character has no unique wardrobe container.')
+    return obj, group, rows, parents[0]
+
+
+def clothing_unlock_status(save, char):
+    """(owned, total) of the unlockable garments (garment_unlock_data) for one character id."""
+    from garment_unlock_data import GARMENTS
+    _, _, rows, _ = _wardrobe_parts(save, char)
+    owned = {row.item & 0xffffffff for row in rows}
+    want = GARMENTS[CHARACTERS[char]]
+    return sum(1 for i, _ in want if i in owned), len(want)
+
+
+def unlock_all_clothing(save, char):
+    """v0.67, EXPERIMENTAL: give one character every garment the game is known to write for them.
+
+    Owning a garment is one wardrobe-list row (table 9098D12E) under the character's wardrobe container. Every new row
+    has the shape the game writes (83,923 rows in 107 owner snapshots: quantity 1; 71,213 with 9DAC6294 = 0, the
+    others are worn-state hashes): quantity 1, flag False, 9DAC6294 0, the garment's own slot (each garment's slot is
+    the same in every save, 0 disagreements with Save Garage's catalogue). Garments the character holds anywhere in
+    the inventory are skipped, so applying again adds nothing. Stops at CAPACITY rows. Returns (added, not_fitted)."""
+    from garment_unlock_data import GARMENTS
+    from inventory import BLOCK as inventory_block
+    from inventory_tree import check_walk, insert_group, walk
+    from money import _all_guids
+    target, group, current, parent = _wardrobe_parts(save, char)
+    owned = {row.item & 0xffffffff for row in current}
+    missing = [(i, slot) for i, slot in GARMENTS[CHARACTERS[char]] if i not in owned]
+    room = max(0, CAPACITY - len(walk(group)))
+    fit = missing[:room]
+    if not fit:
+        return 0, len(missing)
+    nodes = [{'table': _WARDROBE, 'item': i, 'slot': slot, 'qty': 1, 'flag': False, 'extra': {'$0x9dac6294': 0}} for i, slot in fit]
+    insert_group(group, parent, nodes, _all_guids(target))
+    if not check_walk(group):
+        raise ValueError('Unlocked wardrobe did not pass the inventory order check.')
+    save.stage(inventory_block, target)
+    return len(fit), len(missing) - len(fit)
+
+
 def outfit_name(oid, current=None):
     n = NAMES.get(oid & 0xffffffff)
     base = n.replace('playeroutfit_', '').title() if n else f'Outfit {oid & 0xffffffff:08X}'
@@ -372,6 +430,61 @@ def add_piece(save, char, outfit, cid, observed_type=None):
     if cid & 0xffffffff in ids: raise ValueError('That piece is already in the outfit')
     types = {cid & 0xffffffff: observed_type} if observed_type is not None else None
     return set_pieces(save, char, outfit, ids + [cid], types)
+
+
+VEST_SLOT = joaat('slotid_wardrobe_armor_torso')
+VEST_TYPE = 0x44E21C90          # base layer type of every worn-vest outfit entry
+
+
+def vest_state(save, char):
+    """('worn' | 'off' | 'none', vest item or None) for one character id."""
+    from money import COL_FLAG, _data
+    _, group, rows, _ = _wardrobe_parts(save, char)
+    vests = [r for r in rows if r.section == _WARDROBE and r.secondary & 0xffffffff == VEST_SLOT]
+    if len(vests) != 1:
+        return ('none', None)
+    v = vests[0]
+    worn_outfit = next((o for o in outfits(save) if o['char'] == char and o['worn']), None)
+    flag = _data(group[_WARDROBE][COL_FLAG])[v.index]
+    listed = worn_outfit is not None and any(i == v.item & 0xffffffff for i, _ in worn_outfit['pieces'])
+    return ('worn' if flag and listed else 'off', v.item & 0xffffffff)
+
+
+def wear_vest(save, char):
+    """v0.67, EXPERIMENTAL: put on the vest the character owns, so its armour shows without a wardrobe visit.
+
+    A worn vest in game-written saves (research/features/vest_scan.py, 87 snapshots): EquippedFlags True on the vest's
+    wardrobe row (slotid_wardrobe_armor_torso) AND the vest in the pieces of the outfit the character wears, as
+    {item, type 44E21C90}; 34 of 35 flagged states have both, and every worn vest keeps 150 armour. Refused when the
+    character has no single wardrobe vest or no worn outfit. A vest with no armour gets the game's 150 (capacity kept).
+    Returns True when something changed."""
+    from inventory import BLOCK as inventory_block
+    from money import COL_FLAG, _data
+    state, item = vest_state(save, char)
+    if state == 'none':
+        raise ValueError(f'{CHARACTERS[char]} has no vest in the wardrobe (buy one in the game first).')
+    if state == 'worn':
+        return False
+    worn_outfit = next((o for o in outfits(save) if o['char'] == char and o['worn']), None)
+    if worn_outfit is None:
+        raise ValueError(f'{CHARACTERS[char]} is not wearing a saved outfit.')
+    before = dict(save.edits)
+    try:
+        obj, group, rows, _ = _wardrobe_parts(save, char)
+        v = next(r for r in rows if r.section == _WARDROBE and r.secondary & 0xffffffff == VEST_SLOT)
+        flags = _data(group[_WARDROBE][COL_FLAG])
+        if not flags[v.index]:
+            flags[v.index] = True
+            save.stage(inventory_block, obj)
+        if not any(i == item for i, _ in worn_outfit['pieces']):
+            add_piece(save, char, worn_outfit['outfit'], item, VEST_TYPE)
+        import character_condition
+        row = next((r for r in character_condition.rows(save) if r.character == CHARACTERS[char] and r.key == 'armor'), None)
+        if row is not None and row.value == 0 and row.maximum:
+            character_condition.apply(save, CHARACTERS[char], armor=min(row.maximum, 150.0))
+    except Exception:
+        save.edits.clear(); save.edits.update(before); raise
+    return True
 
 
 def remove_piece(save, char, outfit, cid):

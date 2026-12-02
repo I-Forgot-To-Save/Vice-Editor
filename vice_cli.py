@@ -3,7 +3,7 @@
 Examples
   python vice_cli.py info save.zip
   python vice_cli.py money save.zip --slot sdimg_SAVEDATASARC0000/SARC0000 --checking 85000 --wallet 1=20000 --out edited.zip
-  python vice_cli.py money save.zip --savings 2000000 --allow-boxes --workspace SARC0000_edited.zip
+  python vice_cli.py money save.zip --savings 2000000 --workspace SARC0000_edited.zip
   python vice_cli.py ammo save.zip --refill --out edited.jsav
   python vice_cli.py ammo save.zip --slot SARC0000 --add 0:sniper=max --out edited.jsav
   python vice_cli.py fillup save.zip --slot SARC0000 --workspace SARC0000_edited.zip
@@ -157,9 +157,8 @@ def money_edits(args, s):
     if not jobs: raise SystemExit('Nothing to change: use --checking, --savings and/or --wallet')
     log = []
     for account, value in jobs:
-        big = args.big_bank and account.kind == 'checking'
-        target = account.maximum(args.allow_boxes or big, big) if str(value).lower() == 'max' else int(str(value).replace(',', '').replace('_', ''))
-        log += money.set_balance(s, account.group, account.kind, target, args.allow_boxes, not args.no_sync, big)
+        target = account.maximum(False, False) if str(value).lower() == 'max' else int(str(value).replace(',', '').replace('_', ''))
+        log += money.set_balance(s, account.group, account.kind, target, False, not args.no_sync)
     return log
 
 
@@ -368,8 +367,6 @@ def main(argv=None):
         q.add_argument('--dry-run', action='store_true')
     m = sub.add_parser('money', help='set bank, savings or wallet balances'); outputs(m)
     m.add_argument('--checking'); m.add_argument('--savings'); m.add_argument('--wallet', action='append', metavar='CHARACTER=AMOUNT')
-    m.add_argument('--allow-boxes', action='store_true', help='experimental: add 400k/500k/1M capacity boxes')
-    m.add_argument('--big-bank', action='store_true', help='experimental: checking up to 999,000,000 in 1,500,000 rows of a DB44180C box')
     m.add_argument('--no-sync', action='store_true', help='do not update statistics and ledger mirrors')
     m.set_defaults(fn=cmd_money)
     a = sub.add_parser('ammo', help='refill or set existing ammunition'); outputs(a)

@@ -105,7 +105,7 @@ class Account:
     def maximum(self, allow_new_boxes=False, big=False, *, extended=False):
         if extended and (self.kind=='wallet' or big or any(b.money_row is not None and b.capacity is not None for b in self.boxes)):
             return INT32_MAX
-        if big and self.kind == 'checking': return max(BIG_LIMIT, self.total)   # never lower an existing bigger balance
+        if big and self.kind == 'checking': return INT32_MAX   # v0.76: 1,432 rows of 1,500,000 reach the 32-bit max
         recovering = self.kind == 'checking' and not self.total and any(
             b.money_row is not None and b.capacity is None for b in self.boxes)
         extra = sum(cap for _, _, cap in self.addable_boxes()) if allow_new_boxes or recovering else 0
@@ -240,7 +240,8 @@ def plan(account, target, allow_new_boxes=False, big=False, *, extended=False):
     if big: allow_new_boxes = True
     lo, hi = account.minimum(), account.maximum(allow_new_boxes, big, extended=extended)
     if not lo <= target <= hi:
-        raise ValueError(f'{account.label}: allowed range {lo:,} to {hi:,}')
+        why = f' (each of its {lo:,} cash rows keeps at least $1; set $0 to empty it)' if target < lo and lo > 1 else ''
+        raise ValueError(f'{account.label}: allowed range {lo:,} to {hi:,}{why}')
     steps, left = [], target
     filled = [b for b in account.boxes if b.money_row is not None]
     reserve = sum(b.quantity > 0 for b in filled)
@@ -345,6 +346,40 @@ def _stats_sync(save, account, old, new, log):
                         log.append(f'stat 274 character {char}: {vals[j]-delta:,} -> {vals[j]:,}')
     if not changed: log.append(f'no statistics mirror matched {old:,}; statistics unchanged')
     return obj if changed else None
+
+
+def checking_max(save):
+    """v0.76: highest checking balance: 2,147,483,647 (the game's 32-bit money values) less the largest wallet, because
+    statistic 274 holds cash + checking per character in the same 32-bit range."""
+    wallets = [a.total for a in scan(save.block(BLOCK)) if a.kind == 'wallet']
+    return INT32_MAX - max(wallets, default=0)
+
+
+def limits(save, account, extended=False):
+    """v0.76: (lowest, highest, why highest) this account can be set to, worked out from the rest of the save:
+    checking grows in 1,500,000 rows to 2,147,483,647 less the largest wallet; a wallet (extended) stops at
+    2,147,483,647 less checking, because statistic 274 holds cash + checking per character as one 32-bit value."""
+    accounts = scan(save.block(BLOCK))
+    checking = next((a.total for a in accounts if a.kind == 'checking'), 0)
+    if account.kind == 'checking':
+        wallet = max((a.total for a in accounts if a.kind == 'wallet'), default=0)
+        hi = INT32_MAX - wallet
+        why = f"the game's 32-bit limit less your largest wallet (${wallet:,})" if wallet else "the game's 32-bit limit"
+    elif account.kind == 'wallet':
+        hi = account.maximum(False, extended=extended); why = 'the wallet limit'
+        if hi > INT32_MAX - checking: hi, why = INT32_MAX - checking, f"the game's 32-bit limit less checking (${checking:,})"
+    else:
+        hi, why = account.maximum(False, extended=extended), 'the account limit'
+    return min(account.minimum(), hi), hi, why
+
+
+def fit(save, account, target, extended=False):
+    """v0.76: target kept inside limits(); returns (amount, note) where note says what was adjusted ('' if none)."""
+    lo, hi, why = limits(save, account, extended)
+    if target > hi: return hi, f'capped at ${hi:,} ({why})'
+    if target < 0: return 0, 'set to $0 (balances cannot go below $0)'
+    if 0 < target < lo: return lo, f'raised to ${lo:,} (each of the {lo:,} cash rows keeps at least $1; type 0 to empty it)'
+    return target, ''
 
 
 def set_balance(save, group, kind, target, allow_new_boxes=False, sync=True, big=False, *, extended=False):

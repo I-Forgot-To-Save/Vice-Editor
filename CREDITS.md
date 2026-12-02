@@ -5,7 +5,9 @@ were checked against these public projects; every name the editor uses is verifi
 
 - **GTA VI hash database** (NotHGM/gta6-hash-database) – names for stats, items and save fields.
 - **Save Garage** (NotHGM/save-garage, GPL-3.0) – identifier names; documented rules for inventory rows and the cheat
-  unlock state (credited there to EizoVoid's GTA-VI-61-CheatCodes-Unlocker, tested on a PS5).
+  unlock state (credited there to EizoVoid's GTA-VI-61-CheatCodes-Unlocker, tested on a PS5). v0.67: the trophy list,
+  vehicle compendium pages and names, the garment catalogue, the worn-vest rule and the missed-event post (method by
+  eversi1ver and a GTA forum post); each was re-checked against game-written saves before use.
 - **Neon Tide** (NeonTideVI/neon-tide, GPL-3.0) – garment codes (clothing names) and the list of special-vehicle
   presets, which it credits to the SixStarMods vehicle list.
 - **Earth Onions – GarlicSaves and GarlicTransfer** – the PS5 save decryption / re-encryption service and the transfer

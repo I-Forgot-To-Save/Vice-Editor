@@ -421,6 +421,14 @@ for _h, _t in _HDB_EN.items():
 from ref_names_data import IDENTIFIERS as _REF_IDENT
 for _h, _n in _REF_IDENT.items():
     NAMES.setdefault(_h, _n)
+# v0.69: joaat-verified vehicle spec item names (devtools/build_vehicle_spec_names.py). Lowest priority.
+from vehicle_spec_names_data import IDENTIFIERS as _VSPEC
+for _h, _n in _VSPEC.items():
+    NAMES.setdefault(_h, _n)
+# v0.69: game-text labels for ids stored in game-written saves (devtools/build_text_labels.py). Lowest priority.
+from text_labels_data import ENGLISH as _TXT
+for _h, _t in _TXT.items():
+    GAME_TEXT.setdefault(_h, _t)
 EVIDENCE = {**{joaat(n): 'inferred' for n in INFERRED}, **{joaat(n): 'game data' for n in GAME_DATA}, **{joaat(n): 'built-in' for n in KNOWN}}
 
 

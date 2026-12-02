@@ -166,6 +166,8 @@ def garage_name(h):
     h &= 0xffffffff
     if not h: return 'Out in the world'
     if h in GARAGE_NAMES: return GARAGE_NAMES[h]
+    import property_grants
+    if h in property_grants.GARAGES: return property_grants.GARAGES[h][0]
     n = hash_name(h, '')
     if n and n.startswith('property_'): return n[9:].replace('_', ' ').title()
     return f'Garage {h:08X}'
@@ -214,6 +216,8 @@ def garages(save):
     state = status(save)
     owned = {ident for name in GARAGES if state.get(ident := joaat(name), ('',))[0] == 'unlocked'}
     obj = save.block(BLOCK)
+    import property_grants   # v0.69: granted / bought garages from the wider list are move targets too
+    owned |= set(property_grants.GARAGES) & property_grants._owned_ids(obj)
     rs, children, storage = _garage_storage(obj, owned)
     gs = groups(obj)
     actual_counts = {ident: 0 for ident in owned}

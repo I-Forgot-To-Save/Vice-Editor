@@ -400,7 +400,7 @@ class RowsModel(QAbstractTableModel):
 
 
 # v0.62: tables. Raw identifiers are for advanced users; numbers line up on the right like a spreadsheet.
-ID_COLUMNS = {'Record ID', 'Payload ID', 'Preset ID', 'Stat ID', 'Item hash', 'Container ref', 'Id'}
+ID_COLUMNS = {'Record ID', 'Payload ID', 'Preset ID', 'Stat ID', 'Item hash', 'Container ref', 'Id', 'Bits'}   # v0.77 + Bits
 NUMERIC_COLUMNS = {'Amount', 'Full amount', 'Quantity', 'Cash', 'Bank', 'Balance', 'Stack limit', 'Current limit',
                    'Current', 'Earned weight', 'Pieces', 'Value'}
 
@@ -408,7 +408,7 @@ NUMERIC_COLUMNS = {'Amount', 'Full amount', 'Quantity', 'Cash', 'Bank', 'Balance
 class NumberDelegate(QStyledItemDelegate):
     """Right-aligns a cell whose text is a number or an amount ($1,000, -5, 12.5%); other text stays left."""
     import re as _re
-    NUMBER = _re.compile(r'^[-+]?\$?[-+]?[\d,]+(\.\d+)?%?$')
+    NUMBER = _re.compile(r'^[≈~]?[-+−]?\$?[-+]?[\d,]+(\.\d+)?%?$')   # v0.77: ≈ / − amounts too
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)

@@ -1,5 +1,121 @@
 # Changelog
+## v0.77
+- **Cleaner layout**: the toolbar is one row (Save and Export on the right); the page title, file details and
+  "unexported changes" share one line under it, with the page name as a large title. Name a save by typing in the
+  slot box (the separate name box is gone); "Write to multiple slots…" stays on Save slots.
+  The window's minimum width now fits the toolbar (about 1280), so buttons never overlap.
+- **Sidebar**: tighter rows so more fits; Every record moved into Character (no one-item Inventory section);
+  Progress starts with Missions, Challenges, Completion.
+- **Completion**: Mark all complete… first, activity buttons grouped under "Finish activities".
+- Tables right-align ≈ and − amounts; the missions Bits column shows only with advanced tools.
+## v0.76
+- **Bank history: Add entry…** pick a label, type an amount (+ in, − out, e.g. 5000, -250, 20k). It becomes the
+  newest entry; your account moves by that amount and the entry shows the new balance. Checking keeps the game's
+  100-entry limit (the oldest drops off). Savings stays within the game's $500,000 cap.
+- **Checking up to $2,147,483,647** (the game's 32-bit money limit, less your largest wallet because the game also
+  stores cash + checking together). Above the normal boxes the editor adds $1,500,000 cash rows, the layout the game
+  kept in a garlicsaves-edited save. Overview and Money Max use it; bank history entries can go that high too.
+- **Money does the math for you**: every money edit (Overview, Money page, bank history add / change amount)
+  works out its limit from the rest of the save and caps itself there instead of failing: checking stops at
+  2,147,483,647 less your largest wallet, a wallet at 2,147,483,647 less checking (the game's cash + checking total is
+  one 32-bit value), savings at its normal limit. The status bar says what was capped and why.
+- Money, DaCity Coin and item amount boxes accept $20,000, 20 000, 20k, 1.5m and 20000.00; an empty box says
+  "Type an amount first" instead of "Type a whole number".
+## v0.75
+- **Raw save data editor, labelled**: field names from the GTA VI community hash database (613, each checked
+  against the save's own hash; uncertain ones end with "?"), and a **Means** column that reads ids as items,
+  missions, labels, texts or names (1,058 of the ids in a typical save). Search also matches meanings.
+- **Tables tab**: every list of records in a section (bank entries, contacts, missions, vehicles… 426 in a typical
+  save) shows as a spreadsheet with named columns; click a cell, type, Set value (type kept).
+## v0.74
+- **Bank history amounts**: select an entry, Change amount…. Its balance, every later balance and your real account
+  move by the same difference (stats kept in step), so the statement still adds up. Amounts now show as +$ (money
+  in) and −$ (money out).
+- **Raw save data editor** (Research tools): pick any section of the save, search, select a value and set it. The
+  value keeps its type (whole number in its range, decimal, true/false, id of the same width). For anything no
+  other page covers.
+## v0.73
+- **Fix:** buttons added since v0.68 did nothing or failed when clicked (Bank history, Phone texts, Grant garages,
+  Safehouse cash, Turbo…, Import missions, Reset from chapter…): a click passed an extra value into them. All
+  buttons now call their action cleanly; the UI test now clicks these buttons instead of calling them directly.
+- Missions page has two sub-tabs: **Missions** and **Story-flow unlocks**.
+- **Import from another save…** (Missions page): copy mission statuses and story-flow unlocks from another decrypted
+  save. Default "Add missing only" fills in only missions this slot has no data for (and flow unlocks still at 0);
+  nothing you already have changes. "Replace all" makes every listed mission match that save; missions it has not
+  finished become not completed.
+## v0.72
+- Missions: **Reset mission** (was "Mark active") and **Reset from chapter…** set finished missions back to not done,
+  removing their completion record and taking 0.99 per mission off the progress line.
+- Money: the house safe and Jason's rainy day fund (two separate boxes in the save) share one **Safehouse cash…**
+  button that asks which one to change.
+- Phone texts: **Replace with** swaps a message for another message the game uses (searchable list of 1,127);
+  **Delete selected** empties message slots. The save stores which message, not its words, so own text can't be typed.
+## v0.71
+- **Missions page** (Progress › Missions): story missions and optional tasks in chapter order with their status.
+  Mark done / Mark active / Mark chapter done write what the game writes for those states: the mission tracker bits
+  and active list, the completion record (story 1, optional task 2) and the story / optional-tasks progress line
+  (+0.99 each) with the overall total. Built from the owner's before/after saves; marking "Island Dreams" done on the
+  "before" save gives the game's own "after" values. 62 missions matched to the game's ids so far.
+- **Story-flow unlocks** on the same page (18, e.g. kenton_treasure_charter, story_complete) can be set to the values
+  the game uses (0, 2, 6, 15). Each mission's own flow unlocks, script flags and news articles are not set for you.
+## v0.70
+- **Bank history** (Money page): the checking and savings statements with names. Change an entry's label to another
+  label the game uses in statements, or keep only the newest N entries (the game itself drops the oldest at 100).
+  Amounts and balances are never changed here (the newest entry already follows the Money page).
+- **Phone texts** (World page): every text message the slot has received, newest first, with the game's wording
+## v0.69
+- **Turbo, transmission, nitrous** (Vehicles page): fit any of the three to a stored garage car. Writes the part row
+  under the car (slot slotid_vmod_<model>_base_<slot>) and the upgrade word in the car's record, the pair the game
+  always writes together (893 car records in our saves; same items/words as Save Garage 1.41, PS5-confirmed there).
+- **1,809 more in-game names** from the game's own text for ids our saves store: unlock colours, collection
+  The trunk goods Weed, Purple Drank and Pills now have names and can be edited.
+- **Grant garages** (Scooter Bros page): "Unlock garage" only set the unlock flag, so the garage had no parking and
+  cars could not be moved there. Grant writes what a purchase leaves in the save: the property, its garage container
+  and parking rows under property_storage, the owned unlock state (15; stockyard 14) and Garages Owned + 1. 12 garages
+  seen in game-written saves (680 owned trees in our saves all have this shape). Granted garages are Move to garage
+  targets. The $0 Real Estate ledger line is not written.
+- 329 vehicle model ids (joaat-verified, model names from Save Garage's table) so upgrades work on more cars, e.g. the
+  Emerus that showed "unknown model".
+## v0.68
+- **Repair Jason's house** (Completion page): completes the five house repair tasks (Fix the railing, Fix the leaky
+  roof, Fix the steps, Fix the wall, Paint the wall) and the records the game writes with them (finished
+  interactions, Paint Wall, the completion record, the news article and the completion time). Built from the
+  owner's before/after pair (dec (13).zip SARC0007 -> SARC0008); a rebuilt SARC0007 matches the game's SARC0008
+  block for block, and all 113 game saves on disk are either fully before or fully after. Lucia's relationship
+  score is not changed.
+- **Rainy day fund** (Money page): set Jason's rainy day fund (box 809F0363 in the house storage; game text
+  "Rainy Day Fund"). Changes an existing cash row only, $0-1,000,000 (the game data gives no limit).
+- Safehouse stash is now labelled the house safe: it belongs to the house, not to Lucia (in the owner's dec (13)
+  pair Jason takes $2,478 from it, F03AF3B9 2,480 -> 2, wallet 233 -> 2,711).
+## v0.67
+- **Simpler UI** (owner request): "(experimental)" labels, warning banners and warning-only pop-ups are gone
+  (risks stay in KNOWN_ISSUES.md; confirmations that overwrite a slot or outfit remain). Removed: Basketball hoop
+  report and hoop edits, Robbery and fencing report, Validate save slots, Trophy trackers, Edit achievement flag
+  (replaced by the tick-box **Achievement records** tab in Trophies…), Unlock arcade, and Big bank / capacity boxes
+  (also the CLI --allow-boxes / --big-bank; saves that already hold such money still open and edit).
+- An unexpected error now shows a message with details instead of closing the editor.
+- **Presets removed**: the Overview presets, My presets, VICEPRESET1 codes and "All slots" are gone (owner
+  decision). Outfit (VICEOUTFIT1) and car (VICECAR1) codes stay on the Wardrobe and Vehicles pages.
+- **Trophies** (Completion › Trophies…): the 55 story trophies with grade, requirement and your progress. Select
+  trophies to set the save progress behind them (stunts, shooting-range golds, drone races, races, meditation, card
+  sets, challenges, vaults, marked bills, map regions, Bret's hunt; Personal Best = strength 4, experimental).
+  Story and one-off trophies are listed with why they need playing. Only the save changes; PlayStation awards the
+  trophy itself. Reference names updated from Save Garage v1.40 (872 -> 2,154 joaat-verified names).
+- **Unlock all clothing** (Wardrobe › More, experimental): adds every garment the game is known to write for each
+  character (Lucia 1,982, Jason 569; from game-written saves, slots cross-checked with Save Garage's catalogue,
+  0 disagreements) as wardrobe rows in the game's own shape. Garments already owned are skipped.
+- **Discover vehicles** (Vehicles page, experimental): adds base-model vehicles to the compendium (enough for 100%,
+  or all 223 offered) and moves the 12 page counters, the vehicle totals and the percentage with them, as the game
+  does (rebuilding the game's own additions reproduces its counters). Completion's vehicle row now uses it, so the
+  counter no longer claims vehicles the compendium does not list.
+- **Wear the vest** (Wardrobe › More, experimental): puts on the vest each character owns, so armour shows without
+  a wardrobe visit. Writes the two marks the game writes for a worn vest (wardrobe flag + worn-outfit entry; 34 of
+  35 game states agree) and gives a vest with no armour the game's 150.
+- **Missed events** (Completion, experimental): re-offer the Chapter 3 1010 x Grotti Collab by marking its phone
+  post read (one value; the post sits in slot 89 with flags 0 in all 83 game-written saves that hold it).
 ## v0.66
+- requirements.txt now also lists cryptography and lz4 (ASAV/chives.dat encryption and compression), so pip
+  and build.py install them instead of falling back to the slower built-in code.
 - **README tour**: screenshots of every page with what each one does (docs/screenshots, shipped with the release).
 - Credits: Earth Onions (GarlicSaves, GarlicTransfer) and alfizari (ASAV/JSAV decryption and encryption).
 - **Shareable presets** (Overview › Presets): Make preset… picks steps (money, ammo, consumables, cheats, map,

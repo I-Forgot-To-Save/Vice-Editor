@@ -228,6 +228,20 @@ def complete_activity(save, key, target=None):
                     return set_recorded_progress(save, key, target)
                 except Exception:
                     save.edits.clear(); save.edits.update(before); raise
+    if key == 'vehicles':
+        # v0.67: list the vehicles themselves (page counters, totals and percentage follow), so the counter never
+        # claims models the compendium does not hold. Falls back to the counter-only edit on an unusual save.
+        import vehicle_compendium
+        want = 200 if target is None else target
+        before = dict(save.edits)
+        try:
+            vehicle_compendium.discover(save, want)
+            row = next(row for row in report(save)['rows'] if row.key == key)
+            if row.value is not None and row.value >= want:
+                return 1
+        except ValueError:
+            pass
+        save.edits.clear(); save.edits.update(before)
     if key != 'challenges':
         return set_recorded_progress(save, key, target)
     row = next(row for row in report(save)['rows'] if row.key == key)

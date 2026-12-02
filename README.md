@@ -1,4 +1,4 @@
-# Vice Save Editor — GTA VI v0.66 (research preview)
+# Vice Save Editor — GTA VI v0.77 (research preview)
 Created by iforgottosave. An unofficial, offline story-mode editor for GTA VI story saves (JSAV v3 and supported game-level ASAV).
 
 **Before you start:** this is a research preview. No feature is guaranteed to work on a console. Keep the original
@@ -25,7 +25,7 @@ To duplicate into a manual slot from a separate export, first create that placeh
 
 Vice verifies supported ASAV inputs before opening them and verifies rebuilt headers, lengths, integrity tags, and JSAV read-back before publishing an export. When an edited slot has a `chives.dat`, Vice rebuilds it alongside the story. A decoded slot without a template can still be saved as JSAV. PS5 container encryption is a separate step before console transfer.
 
-**Save slots** and **Import summary** show companion identity and header checks for each slot. **Validate save slots** checks the original wrapper integrity and story match. The whole-save and selected-slot export confirmations list the affected slots, staged blocks, and companion status.
+**Save slots** and **Import summary** show companion identity and header checks for each slot. The whole-save and selected-slot export confirmations list the affected slots, staged blocks, and companion status.
 
 ### Moving saves to and from the PS5
 
@@ -52,13 +52,10 @@ The result goes into a new platform and architecture folder under `build-output`
 ### Completion and character condition
 
 - **Progress → Completion** shows 35 checklist requirements, the percentage saved by the game, and the weighted percentage calculated from the checklist. Approximate counts derived from a saved percentage have an `≈` marker. Editable checklist values update recorded progress, which the game may recalculate. The challenge action also updates matching challenge flags when the saved counters agree.
-- **Trophy trackers…** shows achievement-related records. **Edit achievement flag…** stages a single story-save completion flag by ID and clears its tracker the way the game does. **Mark all complete…** previews the count and stages all remaining achievement flags as one undoable change. Review or undo the edit before exporting. The effect on PlayStation trophy awards is unverified.
-- **Character → Character condition** has **Lucia**, **Jason** and **Both** tabs. Edit any fields and press **Apply changes**; **Max all** sets normal maximums and **Push past max…** (experimental) raises health and armour to 1,000 and every pocket item that character carries to 999. The **Both** tab edits the relationship score (0–100) and level (0–3).
-- **Overview → Validate save slots…** checks local read-back, reports staged changes and inventory usage, and flags mismatched capacity copies.
+- **Trophies…** has an **Achievement records** tab: tick or untick any of the save's 54 achievement records (completing one clears its tracker the way the game does). **Mark all complete…** previews the count and stages all remaining achievement flags as one undoable change. Review or undo the edit before exporting.
+- **Character → Character condition** has **Lucia**, **Jason** and **Both** tabs. Edit any fields and press **Apply changes**; **Max all** sets normal maximums and **Push past max…** raises health and armour to 1,000 and every pocket item that character carries to 999. The **Both** tab edits the relationship score (0–100) and level (0–3).
 - **Character condition** stages experimental Strength, Cardio, and Focus edits in both the physique and stats records.
 - **Completion** has separate gym membership and meditation actions for the selected slot.
-- **Completion → Basketball hoop report…** compares each hoop’s found and scored flags with the world tracker and saved totals. Enable **Experimental basketball edits** to stage one hoop and its related counters. The bulk collectible action skips hoops because scoring uses separate records.
-- **Completion → Robbery and fencing report…** shows robbery flags by location alongside the saved vault and fencing checklist values.
 - **Export → Back up source before exporting** keeps a verified copy of the source in Vice’s local application data. Folder inputs are backed up as the ZIP captured on open.
 
 ### Wardrobe
@@ -71,7 +68,7 @@ The result goes into a new platform and architecture folder under `build-output`
 | Page | What you can do |
 |---|---|
 | Overview | Balances, time played, save time; **Fill up (within limits)…** tops up wallets, bank (current capacity), existing ammo and carried consumables (Adrenaline 3, Cigarettes 40, Macizo Cigar 3, Zombix 5 — the game's pocket limits) in one step; **Max consumables…** does just those; Review changes |
-| Money & banking | Checking, Family Savings and per-character wallets, bounded by money-box capacity; statistics and ledger copies kept in sync; optional capacity boxes up to 2,000,000 (experimental) |
+| Money & banking | Checking, Family Savings and per-character wallets, bounded by money-box capacity; statistics and ledger copies kept in sync |
 | Ammunition | Edit or refill existing ammo; add a missing type (experimental) |
 | World & location | Position (copy from another snapshot, bookmarks), in-game clock (all three copies) |
 | Vehicles | Stored vehicles by model name; licence plates (CRC-safe edits); change a car into another road vehicle (experimental); swap modifications (spoiler, rims, paint, seats…) for other options from the game's own lists (experimental) |
@@ -115,18 +112,12 @@ names. **Import into current slot** and **Copy current slot here…** move whole
 ### Overview
 ![Overview](docs/screenshots/overview.png)
 The most common edits on one page: cash and bank cards with **Max**, who you play as, the in-game date, and progress
-cards (unlocks, collections, collectibles, weapons) with one-click **Max**. Below them: presets, quick cheats
+cards (unlocks, collections, collectibles, weapons) with one-click **Max**. Below them: quick cheats
 (refill ammo, max money, **max consumables**, remove map fog, unlock cheats, collections, collectibles),
-**Fill up everything…**, **Review changes…** and **Validate save slots…**.
+**Fill up everything…** and **Review changes…**.
 
-### Presets and share codes
-![Presets](docs/screenshots/presets.png)
-- **Apply preset…** runs a bundle of edits (Payday, Clean slate, 100% progress…) on this slot, or on **All slots**.
-- **Make preset…** – tick steps (money, ammo, consumables, cheats, map, challenges, cleanup, shooting ranges…) and
-  amounts (set an account, safehouse stash), name it, and it appears under ★ in the list.
-- **Copy code** turns any preset into a short `VICEPRESET1:` text code to share; **Paste code…** applies or keeps a
-  code from someone else. Codes hold only steps and numbers, never save data, and only known steps are accepted.
-- The same **Paste code…** box takes outfit codes (`VICEOUTFIT1:`) and car codes (`VICECAR1:`).
+Outfits and cars can still be shared as text: `VICEOUTFIT1:` codes on the Wardrobe page (**More**) and
+`VICECAR1:` codes on the Vehicles page.
 
 ### Save slots
 ![Save slots](docs/screenshots/save_slots.png)
@@ -137,7 +128,6 @@ checks). Copy, swap or duplicate slots, keep a slot library, and validate each s
 ![Money](docs/screenshots/money.png)
 Each wallet, bank checking and family savings with its real limit; type an amount and **Set**, or **Max**. Statistics
 and the bank history are kept consistent. **Safehouse stash…** sets the cash in the safehouse stash (up to 20,000).
-*Big bank* (experimental) can go far above the normal limits.
 
 ### Pocket & tools
 ![Pocket and tools](docs/screenshots/pocket.png)
@@ -160,7 +150,9 @@ Load in as a different character model (experimental), picked from a searchable 
 ![Wardrobe](docs/screenshots/wardrobe.png)
 Both characters' 31 saved outfits and the one being worn. Search every clothing item, equip or remove pieces, wear an
 outfit, rename, swap or copy outfits, save/load outfit files, and copy an outfit as a share code. **More** holds copying
-saved outfits from another slot, importing a wardrobe and loading the game's outfit kits.
+saved outfits from another slot, importing a wardrobe and loading the game's outfit kits, plus two experimental
+actions: **Unlock all clothing** (every garment the game is known to write for each character) and **Wear the vest**
+(puts on the vest you own so its armour shows without a wardrobe visit).
 
 ### Character condition
 ![Character condition](docs/screenshots/condition.png)
@@ -171,7 +163,8 @@ relationship, per character or **Both**; **Max all** and **Push past max**. Also
 ![Vehicles](docs/screenshots/vehicles.png)
 Every owned vehicle with its location and plate. Change plates (laid out like the game's, 3 + emblem + 3), modify
 parts, swap the model, move it to another garage, clear repair bills and impounds, and copy / paste a car as a
-`VICECAR1:` code.
+`VICECAR1:` code. **Discover vehicles** (experimental) fills the vehicle compendium to 100% or with every base model;
+the page counters and the checklist percentage move with it.
 
 ### Scooter Bros
 ![Scooter Bros](docs/screenshots/scooter_bros.png)
@@ -207,121 +200,43 @@ complete any of them, with their trackers kept consistent.
 
 ### Completion
 ![Completion](docs/screenshots/completion.png)
-The 100% checklist with each requirement's progress and weight, plus activity tools: trophy trackers, achievement
-flags, **Shooting ranges…** (gold any of the 42 courses; every medal counter is recounted), gym memberships,
-meditation spots, phone photos and the radio (including the hidden station).
+The 100% checklist with each requirement's progress and weight, plus activity tools:
+**Shooting ranges…** (gold any of the 42 courses; every medal counter is recounted), gym memberships,
+meditation spots, phone photos and the radio (including the hidden station). **Trophies…** lists all 55 story
+trophies with your progress and sets the save progress behind the 14 the save can hold (PlayStation awards the
+trophy itself). **Missed events** (experimental) re-offers the Chapter 3 1010 x Grotti Collab.
 
 ## What's new
-### v0.66
-- **README tour**: screenshots of every page with what each one does (docs/screenshots, shipped with the release).
-- Credits: Earth Onions (GarlicSaves, GarlicTransfer) and alfizari (ASAV/JSAV decryption and encryption).
-- **Shareable presets** (Overview › Presets): Make preset… picks steps (money, ammo, consumables, cheats, map,
-  challenges, cleanup, shooting ranges…) plus amounts (set an account, stash) and keeps it in ★ My presets.
-  Copy code turns any preset into a short VICEPRESET1: text code; Paste code… applies or keeps a code someone sent.
-  Codes hold only steps and numbers, never save data, and only known steps with valid values are accepted.
-  "All slots" applies a preset to every slot of the opened save (each slot keeps its own undo).
-- **Outfit codes** (Wardrobe › More): Copy outfit code / Paste a code… puts a shared outfit (VICEOUTFIT1:) into an
-  empty outfit slot. Vehicle codes (VICECAR1:) can be pasted in the same box.
-- **Search everything** (the search button / Ctrl+K): besides pages, it now finds what is in the open slot, in folders:
-  money, pocket/tools/storage items, ammunition (per character), weapons, vehicles, outfits, every clothing item,
-  unlocks and cheats, collections, collectibles, challenges, completion rows, shooting-range courses, condition
-  fields and on-screen stats. Pick a result to open its page on that row (or with its name in the page filter).
-- **Saves ▾ list**: name a slot without opening it (select it, type in "Name the selected slot…", Enter); the filter
-  now finds your slot names (and slot summaries) and opens the matching save with only those slots shown.
-- **No console**: double-clicking app.py no longer leaves a console window (the editor hides a console opened just
-  for it); "Vice Save Editor.pyw" is a console-free launcher too.
-- **Safehouse stash** (Money › Safehouse stash…): set the cash in the safehouse stash, up to its 20,000 limit. Only
-  a stash that already holds cash is changed (put some in, in game, first). Box F03AF3B9 under property_storage.
-- Big bank tooltip and KNOWN_ISSUES now carry Save Garage's caution (only a box's first row is spent; many rows stutter).
-- **Strength fix**: changing the strength level now also sets muscle mass to match (4 per level: level 3 -> 12, top
-  -> 16), as every game-written save has it. Before, mass stayed 0 and contradicted the level (found via Neon Tide 0.5.16).
-- **No console left open**: start.bat now starts the editor without a console window and closes at once.
-- **Name your saves**: type in the "Name this save…" box beside the slot dropdown (Enter or clicking away saves it;
-  clear it to remove the name), or type over the dropdown's text, or right-click a slot in Saves ▾ › Name this slot…. Names show in the dropdown, the Saves ▾ list (bold)
-  and on the Save slots page ("Before the heist — Manual save · SARC0003"). A name follows the slot and the
-  moment the game saved it, so it survives renaming or re-exporting the ZIP. Stored in Vice Names\save_names.json.
-- **Money safety fix**: statistic 274 holds a character's cash + checking. In extended mode each could be set up to
-  2,147,483,647, which pushed 274 past the 32-bit limit (up to 4,294,967,294 on the sample). Such edits are now refused
-  with a clear message and nothing is staged. Found by auditing against Save Garage 1.37's money write rules.
-- **Max consumables** (Overview › Quick cheats; also part of Fill up): raises carried Adrenaline, Cigarettes, Macizo
-  Cigar and Zombix to the most a character carries (game pocket limits 3/40/3/5). Existing records only; amounts
-  already above the limit are left alone.
-- **Shooting ranges, course by course** (Completion › Shooting ranges…): gold chosen courses; bronze/silver/gold/
-  total counters per range, location, tier and overall are recounted (rule matches a game-played save exactly).
-  The "Shooting range gold medals" checklist row and "Apply realistic completion stats" now gold the 42 courses
-  instead of only setting the counter to 42 (which left every course at no medal).
-- **Plates** laid out like the game's (3 characters, 2 blanks under the state emblem, 3 characters: 704 of 941
-  plates in unedited saves): typing ABC123 or ABC 123 writes ABC  123, so no letter hides under the emblem.
-- **Copy saved outfits from another slot** (Outfits, experimental): fills this slot's empty outfit slots with the
-  other slot's outfits for both characters; duplicates and the worn outfit are left alone. Game clothing ids only.
-- Radio: the hidden station is named (The Vault Radio, from the refreshed GTA VI hash DB radio catalogue).
-- Hash DB names refreshed (2026-11-30 tables; +1 stat name). Script globals (C5C89169) still have no public names:
-  1 coincidental hit in 2.42M community names.
+### v0.77
+- **Cleaner layout**: the toolbar is one row (Save and Export on the right); the page title, file details and
+  "unexported changes" share one line under it, with the page name as a large title. Name a save by typing in the
+  slot box (the separate name box is gone); "Write to multiple slots…" stays on Save slots.
+  The window's minimum width now fits the toolbar (about 1280), so buttons never overlap.
+- **Sidebar**: tighter rows so more fits; Every record moved into Character (no one-item Inventory section);
+  Progress starts with Missions, Challenges, Completion.
+- **Completion**: Mark all complete… first, activity buttons grouped under "Finish activities".
+- Tables right-align ≈ and − amounts; the missions Bits column shows only with advanced tools.
 
-### v0.65
-- **Weapons**: parts without an in-game name can now be swapped too (labelled from their internal name); on the sample
-  save the number of changeable parts went from 107 to 288 of 457.
-- Character condition **Both** tab: relationship score (0-100) and level (0-3) are editable; Max all on Both maxes them.
-- Fixed: redrawing the Character condition form or the money cards opened dozens of stray windows.
-- Money & banking: the advanced option checkboxes are hidden (defaults kept: bank history stays consistent).
-- Vehicle spaces limited to the ones the game uses (0, 1, 2, 13; the game gives them no names).
-- **Saves panel** (toolbar › Saves ▾): choose your default saves folder once. Every decrypted save in it and its
-  subfolders is listed, newest first: ZIPs and folders whose sdimg_* folders hold slot files (loose slot folders
-  count too; only those folders are loaded, never the whole folder). Encrypted saves (sdimg_* files, or "enc" in the
-  name) are skipped. Expand a save for its slots: each shows its PS5 subtitle (e.g. "Cooties") at once, then who
-  you play as, in-game date, bank, cash and hours played (read in the background, about 50 ms per slot).
-  - **Open** (double-click) opens that save on that slot.
-  - **Import into current slot** copies a slot from another save into the slot you have open (staged, undoable).
-  - **Copy current slot here…** writes a NEW copy of another save with one slot replaced by yours.
-- Fixed: opening a folder that holds slot folders next to other files (e.g. Downloads) tried to load everything and
-  stopped at the 256 MiB limit; only the sdimg_* slot folders are read now.
-- **Faster**: opening a 16-slot ZIP and showing the Overview takes about 1.2 s instead of 3.6 s (a byte-level save check
-  replaces a slow deep comparison; time played is read directly; the theme is applied once); Game data opens in a
-  fraction of a second instead of 2.5 s.
-- Money cards reflow to 3, 2 or 1 per row with the window width.
-- Fixed: a vehicle-space lookup that never matched hex labels; a stray accent line on the Overview; the Unlocks page
-  notice described the old unlock method.
-- README: new "Moving saves to and from the PS5" tips (account ID, delete the old save first).
-- **App icon** now shows on the taskbar and in every window (Windows app ID set at start-up).
-- **Search palette** (Ctrl+K) closes when you click anywhere outside it.
-- **Sidebar drop-downs**: Money, Pocket & tools, Weapons, Wardrobe and Vehicles have a ▸ button that lists what this
-  save holds; click an entry to jump to it. Lists are read only when opened, so start-up is not slower.
-- Page titles removed to give the tools more room (the breadcrumb at the top still names the page).
-- **Money & banking** shows every balance as a card (bank checking, family savings, each wallet, DaCity Coin) with
-  Max and Set on each.
-- **Pocket & tools** grouped into categories (Health & boosts, Drugs & smokes, Valuables, Data & cards, Keepsakes (Zombix counts as healing);
-  Break-in, Electronics, Fishing lures, Gear; Food, Drinks) with a chip per category.
-- **Character condition**: Lucia | Jason | Both tabs, every field editable at once (Apply changes), plus **Max all** and
-  **Push past max** (health / armour to 1,000 and every pocket item the character carries to 999; experimental).
-- **Vehicles**: the special-version column names the car's preset (280 named presets, e.g. Firebug Dominator); move a
-  car to another space; **Copy share code** packs a car (model, preset, parts, plate) into a text code and **Insert
-  from code…** adds it to a storage as a new car (experimental, untested on a console).
-- **Fix (likely corruption cause): Unlock all cheats / unlocks.** Each unlock block holds an id list and a
-  same-length state list. Old versions appended ids to 6DF5D2CF without a state (and moved ids out of 7F587594),
-  so the two lists no longer matched. That was the only structural fault found in a corrupt test save, and the only
-  console copy with unequal lists was corrupt too. Unlocking now sets state bit 2 in place, the
-  method Save Garage / EizoVoid tested on a PS5. Ids are never added or moved.
-- Export safety net: side-by-side arrays that had equal lengths must still match, or the export is refused.
-- **New Wardrobe page** (was Outfits): Lucia | Jason switch, a Wearing now card (active outfit + other equipped
-  items), the 31 outfit slots with automatic names from their clothing (rename them; names are kept in a names file
-  beside the editor, not in the save), the clothing in each outfit with an Unequip button per piece, and Quick equip:
-  search 2,700+ named garments for that character and equip with a double-click. Wear this outfit, Swap with,
-  Copy over, Save / Load outfit. Advanced tools (kits, equipped-record donors, labels) moved under More.
-- Clothing names: 2,713 garment codes (joaat-verified, from Neon Tide's table) shown as readable names, e.g.
-  "Denim pants · style 43, colour 5". The wording is built from the game's internal codes.
-- 872 more joaat-verified names (weapon mods, wardrobe slots, vehicles, collectibles) found in Save Garage and Neon
+### v0.76
+- **Bank history: Add entry…** pick a label, type an amount (+ in, − out, e.g. 5000, -250, 20k). It becomes the
+  newest entry; your account moves by that amount and the entry shows the new balance. Checking keeps the game's
+  100-entry limit (the oldest drops off). Savings stays within the game's $500,000 cap.
+- **Checking up to $2,147,483,647** (the game's 32-bit money limit, less your largest wallet because the game also
+  stores cash + checking together). Above the normal boxes the editor adds $1,500,000 cash rows, the layout the game
+  kept in a garlicsaves-edited save. Overview and Money Max use it; bank history entries can go that high too.
+- **Money does the math for you**: every money edit (Overview, Money page, bank history add / change amount)
+  works out its limit from the rest of the save and caps itself there instead of failing: checking stops at
+  2,147,483,647 less your largest wallet, a wallet at 2,147,483,647 less checking (the game's cash + checking total is
+  one 32-bit value), savings at its normal limit. The status bar says what was capped and why.
+- Money, DaCity Coin and item amount boxes accept $20,000, 20 000, 20k, 1.5m and 20000.00; an empty box says
+  "Type an amount first" instead of "Type a whole number".
 
-### v0.64
-- Removed the JSON editor tab. Research tools now lists saved script blocks and compares mission and activity flags between slots.
-- Added verified hash names for clothing, save sections, fields, inventory slots, and robbery locations.
-- Completion includes experimental single-hoop scoring and a read-only robbery and fencing report.
-- Save validation identifies misconfigured `chives.dat` and `chives.json` companions by slot.
-- Season now also sets the weather cycle the game pairs with that season (Spring/Autumn/Winter; 79/79 owner
-  snapshots never mix them). Earlier versions changed only the season. Summer: cycle left as is (no game example).
-- Presets: **Payday** (money to normal limits, carried ammo to each type's cap) and **Clean slate** (Fresh start +
-  Ghost protocol). No experimental steps.
-- Verify re-encryption return now also reports slots rebuilt at the wrong size (the "corrupt" cause) and save files
-  the round trip changed that the editor never edits (Player, settings).
+### v0.75
+- **Raw save data editor, labelled**: field names from the GTA VI community hash database (613, each checked
+  against the save's own hash; uncertain ones end with "?"), and a **Means** column that reads ids as items,
+  missions, labels, texts or names (1,058 of the ids in a typical save). Search also matches meanings.
+- **Tables tab**: every list of records in a section (bank entries, contacts, missions, vehicles… 426 in a typical
+  save) shows as a spreadsheet with named columns; click a cell, type, Set value (type kept).
 
 ## Known limitations
 See KNOWN_ISSUES.md. Full history: CHANGELOG.md.

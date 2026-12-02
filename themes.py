@@ -65,13 +65,13 @@ QFrame#rail QLabel,QFrame#header QLabel,QFrame#card QLabel,QFrame#stat QLabel,QF
 QWidget#navtree,QWidget#navsec,QWidget#navbody,QWidget#navsubs,QScrollArea#railscroll,QWidget#chipbar {background:transparent;}
 QLabel#brand {color:$a1;font-size:20px;font-weight:800;}
 QLabel#group {color:$dim;font-size:11px;font-weight:700;letter-spacing:2px;padding:14px 10px 4px 10px;}
-QLabel#crumb {color:$muted;font-family:"$head";font-size:12px;letter-spacing:1px;}
-QPushButton#navsection {background:transparent;border:none;padding:10px 8px 4px 12px;text-align:left;color:$dim;font-family:"$head";font-size:11px;font-weight:700;letter-spacing:3px;}
+QLabel#crumb {color:$text2;font-family:"$head";font-size:12px;letter-spacing:1px;}
+QPushButton#navsection {background:transparent;border:none;padding:8px 8px 2px 12px;text-align:left;color:$dim;font-family:"$head";font-size:11px;font-weight:700;letter-spacing:3px;}
 QPushButton#navsection:hover {color:$focus;background:transparent;}
-QPushButton#navbtn {background:transparent;border:none;border-left:3px solid transparent;border-radius:0px;padding:6px 12px;text-align:left;color:$text2;font-size:13px;}
+QPushButton#navbtn {background:transparent;border:none;border-left:3px solid transparent;border-radius:0px;padding:4px 12px;text-align:left;color:$text2;font-size:13px;}
 QPushButton#navbtn:hover {background:$card2;color:$text;border-left-color:$line2;}
 QPushButton#navbtn:checked {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 $sel,stop:1 transparent);color:$text;font-weight:600;border-left:3px solid $a1;}
-QPushButton#navsub {background:transparent;border:none;padding:4px 10px 4px 42px;text-align:left;color:$muted;font-size:12px;}
+QPushButton#navsub {background:transparent;border:none;padding:3px 10px 3px 42px;text-align:left;color:$muted;font-size:12px;}
 QPushButton#navsub:hover {color:$focus;background:transparent;}
 QPushButton#navsub[active="true"] {color:$a3;font-weight:600;}
 QLabel#heading {font-family:"$head";font-size:$head_size;font-weight:700;color:$text;letter-spacing:$spacing;}
