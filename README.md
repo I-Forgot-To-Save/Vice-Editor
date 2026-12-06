@@ -1,4 +1,4 @@
-# Vice Save Editor — GTA VI v0.77 (research preview)
+# Vice Save Editor — GTA VI v1.20 (research preview)
 Created by iforgottosave. An unofficial, offline story-mode editor for GTA VI story saves (JSAV v3 and supported game-level ASAV).
 
 **Before you start:** this is a research preview. No feature is guaranteed to work on a console. Keep the original
@@ -42,6 +42,8 @@ Vice verifies supported ASAV inputs before opening them and verifies rebuilt hea
 In **Vehicles** and **Scooter Bros**, filter replacement models by class and search by display name, internal model name, or hex hash (with or without `0x`). Select a match from the dropdown if a name matches more than one model. **Move to space**, **Copy share code** and **Insert from code…** (experimental) move a car between the spaces the game uses (0, 1, 2, 13), copy a car as a `VICECAR1:` text code, and add a shared car to one of your storages. **Money & banking** shows one card per balance, including DaCity Coin, with **Max** and **Set**.
 
 DaCity Coin can be set on its Money & banking card or on the Overview. For experimental balances above the normal limits, enable **Allow values above normal edit limits** in Overview, then use **Max** or type an amount on the card. The game may cut money back to its limits when it loads.
+
+**Vehicles → Add vehicle by model…** searches vehicle templates in the opened save slots and stages a copy in the selected storage. New vehicles inserted this way or from a share code receive the `NEW1` plate when their payload has a plate field.
 
 ### Build a native app
 
@@ -102,6 +104,9 @@ until you **Save** or **Export**; nothing touches your files before that.
   completion rows and more. Pick a result to jump straight to that row. Words can match the folder too
   ("collectibles card").
 - **Undo / Redo**, **Save** (replaces the opened save after making a verified backup) and **Export** (always a new file).
+- **Focus mode (F11, or View / Share on a controller)** hides the header, tabs and side menu so only the page shows;
+  **Show menus** brings them back. **Themes** has six looks (pause menu, phone, cartoon, poster, pixel, outline) and a
+  **Text size** setting. A DualSense or Xbox controller moves around every page; the bar at the bottom shows its buttons.
 
 ### Saves library
 ![Saves panel](docs/screenshots/saves_panel.png)
@@ -111,7 +116,7 @@ names. **Import into current slot** and **Copy current slot here…** move whole
 
 ### Overview
 ![Overview](docs/screenshots/overview.png)
-The most common edits on one page: cash and bank cards with **Max**, who you play as, the in-game date, and progress
+Your last five saves open from the start screen. Then the most common edits on one page: cash and bank cards with **Max**, who you play as, the in-game date, and progress
 cards (unlocks, collections, collectibles, weapons) with one-click **Max**. Below them: quick cheats
 (refill ammo, max money, **max consumables**, remove map fog, unlock cheats, collections, collectibles),
 **Fill up everything…** and **Review changes…**.
@@ -126,13 +131,14 @@ checks). Copy, swap or duplicate slots, keep a slot library, and validate each s
 
 ### Money & banking
 ![Money](docs/screenshots/money.png)
-Each wallet, bank checking and family savings with its real limit; type an amount and **Set**, or **Max**. Statistics
+Each wallet, bank checking and family savings as a big card with its real limit and a bar showing how full it is;
+type an amount (or use **+1K / +10K / +100K**) and **Set**, or **Max**. Statistics
 and the bank history are kept consistent. **Safehouse stash…** sets the cash in the safehouse stash (up to 20,000).
 
 ### Pocket & tools
 ![Pocket and tools](docs/screenshots/pocket.png)
-What each character carries (pocket items, tools) and the safehouse storage, with the game's own stack limits. Change
-amounts or add items, filtered by category.
+Pick an item on the left; the panel shows how many Lucia and Jason carry and its stack limit. Change amounts or
+give items, filtered by category; the safehouse storage is here too.
 
 ### Ammunition
 ![Ammunition](docs/screenshots/ammo.png)
@@ -140,15 +146,17 @@ Every ammo type per character with its full-load cap: edit a cell, **Refill all*
 
 ### Weapons
 ![Weapons](docs/screenshots/weapons.png)
-Each character's weapons with their variants, parts and finishes. Add weapons, unlock variants and swap parts.
+Pick a weapon on the left; the panel shows its parts, finishes and named variants. Swap parts, unlock variants, or add
+weapons from the bar underneath.
 
 ### Player model
 ![Player model](docs/screenshots/player_model.png)
-Load in as a different character model (experimental), picked from a searchable list of the game's models.
+Shows who you play as now. **Play as** Lucia or Jason in one click, or load in as another of the game's models
+(experimental; the panel warns when a model is not a playable lead).
 
 ### Wardrobe
 ![Wardrobe](docs/screenshots/wardrobe.png)
-Both characters' 31 saved outfits and the one being worn. Search every clothing item, equip or remove pieces, wear an
+Both characters' 31 saved outfits and the one being worn, with the picked outfit in a panel in the middle. Search every clothing item, equip or remove pieces, wear an
 outfit, rename, swap or copy outfits, save/load outfit files, and copy an outfit as a share code. **More** holds copying
 saved outfits from another slot, importing a wardrobe and loading the game's outfit kits, plus two experimental
 actions: **Unlock all clothing** (every garment the game is known to write for each character) and **Wear the vest**
@@ -161,7 +169,7 @@ relationship, per character or **Both**; **Max all** and **Push past max**. Also
 
 ### Vehicles
 ![Vehicles](docs/screenshots/vehicles.png)
-Every owned vehicle with its location and plate. Change plates (laid out like the game's, 3 + emblem + 3), modify
+Pick a vehicle on the left; the panel shows its plate, where it is stored and its fitted parts. Change plates (laid out like the game's, 3 + emblem + 3), modify
 parts, swap the model, move it to another garage, clear repair bills and impounds, and copy / paste a car as a
 `VICECAR1:` code. **Discover vehicles** (experimental) fills the vehicle compendium to 100% or with every base model;
 the page counters and the checklist percentage move with it.
@@ -177,7 +185,8 @@ Where you load in (with bookmarks and copying a position from another slot), the
 
 ### Unlocks & cheats
 ![Unlocks and cheats](docs/screenshots/unlocks.png)
-All unlockable content and the 61 cheats, by category, with their state; unlock one, a category or everything.
+A banner counts what is unlocked. Pick one or more unlocks and cheats on the left (62 cheats, by category) and
+unlock or lock them in the panel, or unlock everything the filter shows.
 
 ### Collections
 ![Collections](docs/screenshots/collections.png)
@@ -185,7 +194,7 @@ The game's discovery collections (vehicles, weapons, animals, places…), entry 
 
 ### Collectibles
 ![Collectibles](docs/screenshots/collectibles.png)
-Every collectible (trading cards, and more) with when it was found and where it is on the map; mark one, a category or
+Pick a collectible to see FOUND / NOT FOUND YET, when it was found and where it is on the map; mark one, a category or
 all of them found.
 
 ### Stats
@@ -207,36 +216,51 @@ trophies with your progress and sets the save progress behind the 14 the save ca
 trophy itself). **Missed events** (experimental) re-offers the Chapter 3 1010 x Grotti Collab.
 
 ## What's new
-### v0.77
-- **Cleaner layout**: the toolbar is one row (Save and Export on the right); the page title, file details and
-  "unexported changes" share one line under it, with the page name as a large title. Name a save by typing in the
-  slot box (the separate name box is gone); "Write to multiple slots…" stays on Save slots.
-  The window's minimum width now fits the toolbar (about 1280), so buttons never overlap.
-- **Sidebar**: tighter rows so more fits; Every record moved into Character (no one-item Inventory section);
-  Progress starts with Missions, Challenges, Completion.
-- **Completion**: Mark all complete… first, activity buttons grouped under "Finish activities".
-- Tables right-align ≈ and − amounts; the missions Bits column shows only with advanced tools.
+### v1.20
+- **Unlocks & cheats is now an unlocks screen.** A banner shows "40 / 127 UNLOCKED" with a progress bar. The list
+  sits on the left; the panel shows the one you picked (category, name, UNLOCKED / LOCKED) or, when you pick several,
+  "3 SELECTED" with how many of them are unlocked. Unlock / Lock selected sit right there (only the one that applies
+  is enabled); Unlock everything shown and Unlock activity menus are at the bottom of the panel.
+- Your picks stay picked after Unlock / Lock (they used to clear).
 
-### v0.76
-- **Bank history: Add entry…** pick a label, type an amount (+ in, − out, e.g. 5000, -250, 20k). It becomes the
-  newest entry; your account moves by that amount and the entry shows the new balance. Checking keeps the game's
-  100-entry limit (the oldest drops off). Savings stays within the game's $500,000 cap.
-- **Checking up to $2,147,483,647** (the game's 32-bit money limit, less your largest wallet because the game also
-  stores cash + checking together). Above the normal boxes the editor adds $1,500,000 cash rows, the layout the game
-  kept in a garlicsaves-edited save. Overview and Money Max use it; bank history entries can go that high too.
-- **Money does the math for you**: every money edit (Overview, Money page, bank history add / change amount)
-  works out its limit from the rest of the save and caps itself there instead of failing: checking stops at
-  2,147,483,647 less your largest wallet, a wallet at 2,147,483,647 less checking (the game's cash + checking total is
-  one 32-bit value), savings at its normal limit. The status bar says what was capped and why.
-- Money, DaCity Coin and item amount boxes accept $20,000, 20 000, 20k, 1.5m and 20000.00; an empty box says
-  "Type an amount first" instead of "Type a whole number".
+### v1.19
+- **Recent saves on the start screen.** The last five saves you opened are listed under Open save… (newest first;
+  files that are gone are skipped). Click one, or pick it with the controller, to open it through the usual ZIP picker.
+  The list lives in this PC's settings only.
+- **Bigger Overview numbers.** Cash, balances, unlocks, collections and the rest on the Overview cards use the same
+  large display numbers as Money & banking.
 
-### v0.75
-- **Raw save data editor, labelled**: field names from the GTA VI community hash database (613, each checked
-  against the save's own hash; uncertain ones end with "?"), and a **Means** column that reads ids as items,
-  missions, labels, texts or names (1,058 of the ids in a typical save). Search also matches meanings.
-- **Tables tab**: every list of records in a section (bank entries, contacts, missions, vehicles… 426 in a typical
-  save) shows as a spreadsheet with named columns; click a cell, type, Set value (type kept).
+### v1.18
+- **The new screens fit every style.** Checked Vehicles, Weapons, Wardrobe, Pocket & tools, Missions and Money in the
+  Cartoon, Poster, Pixel, Outline and Phone looks. Fixed a dark strip behind button groups inside the panels and a
+  cut-off More button in Pixel; status chips, count boxes, quick-add buttons, the plate badge and progress bars now
+  take each style's shape (rounded in Phone, outlined in Cartoon and Outline).
+
+### Also since v0.93
+- v1.17: Money & banking reads at a glance
+- v1.16: Missions is now a mission screen
+- v1.15: Player model is now a character-select screen
+- v1.14: Collectibles is now a collectibles screen
+- v1.13: Pocket & tools is now a pocket screen
+- v1.12: Weapons is now an armoury screen
+- v1.11: Wardrobe is now a wardrobe screen
+- v1.10: Vehicles is now a garage screen
+- v1.09: Focus mode: only the page
+- v1.08: Five new style families, not just colours
+- v1.07: Controller in the ZIP window
+- v1.06: 27 more looks, 32 in all
+- v1.05: Themes page
+- v1.04: Opening a ZIP shows what is inside it first
+- v1.03: Controller moves like a game menu now
+- v1.02: Controller support
+- v1.01: New look: Vice Menu
+- v1.00: Take off items worn outside the outfit
+- v0.99: Camo & finish
+- v0.98: Game save spots
+- v0.97: Lucia's story hair
+- v0.96: Remove tracker
+- v0.95: Fix: Raul won't call Lucia
+- v0.94: Cheats before the ending
 
 ## Known limitations
 See KNOWN_ISSUES.md. Full history: CHANGELOG.md.

@@ -242,6 +242,31 @@ def complete_activity(save, key, target=None):
         except ValueError:
             pass
         save.edits.clear(); save.edits.update(before)
+    if key == 'stunts' and target is None:
+        # v0.78: mark the stunts themselves (per-type counters, percentage, numfound and discovery bits follow), so the
+        # counter never claims stunts no stunt row holds. Falls back to the counter-only edit on an unusual save.
+        import stunts
+        before = dict(save.edits)
+        try:
+            stunts.complete(save, everything=True)
+            if sum(d for d, _, _ in stunts.summary(save).values()) >= stunts.FOR_100:
+                return 1
+        except (ValueError, KeyError, TypeError):
+            pass
+        save.edits.clear(); save.edits.update(before)
+    if key in ('bank_jobs', 'payday_jobs', 'smash_and_grabs', 'stick_ups') and target is None:
+        # v0.80: flag the robbery locations themselves (counters and percentage follow), so the counter never claims
+        # locations no FlagState entry holds. Falls back to the counter-only edit on an unusual save.
+        import robberies
+        before = dict(save.edits)
+        try:
+            if robberies.fully_hit(save, [t for t, v in robberies.TYPES.items() if v[3] == key]) >= 0:
+                row = next(row for row in report(save)['rows'] if row.key == key)
+                if row.value is not None and row.value >= row.target:
+                    return 1
+        except (ValueError, KeyError, TypeError):
+            pass
+        save.edits.clear(); save.edits.update(before)
     if key != 'challenges':
         return set_recorded_progress(save, key, target)
     row = next(row for row in report(save)['rows'] if row.key == key)

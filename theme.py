@@ -126,7 +126,7 @@ class NavItem(QWidget):
         super().__init__(); self.setObjectName('navsec'); self.tree, self.page, self.subs = tree, page, list(subs)
         l = QVBoxLayout(self); l.setContentsMargins(0, 0, 0, 0); l.setSpacing(0)
         self.button = QPushButton(mnemonic(text)); self.button.setIcon(asset_icon(icon)); self.button.setObjectName('navbtn')
-        self.button.setCheckable(True); self.button.setCursor(Qt.CursorShape.PointingHandCursor); self.button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.button.setCheckable(True); self.button.setCursor(Qt.CursorShape.PointingHandCursor); self.button.setFocusPolicy(Qt.FocusPolicy.TabFocus)   # v1.02.1: the pad can reach the page list
         self.button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.button.clicked.connect(lambda: tree.on_select(page, None))
         # v0.65: optional lazy "in this save" drop-down. `contents()` -> [(label, key)] runs only when it is opened.

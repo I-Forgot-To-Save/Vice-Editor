@@ -31,6 +31,11 @@ _RELATIONSHIP = '$0xab1347a3'
 _RELATIONSHIP_LEVEL = '$0x650b110b'
 _RELATIONSHIP_LOCKED = '$0x5a51aa09'
 _RELATIONSHIP_DISABLED = '$0xa166f47a'
+# v0.78: relationshipScriptCap / relationshipScriptLowerCap (joaat-verified). The story raises the cap: 131 game
+# snapshots hold cap 69 (low 22) early and cap 100 later; the score never left [low, cap]. Level 3 at score >= 95 and
+# never above 3 in game-written saves (Save Garage's 4/4 is the in-game display).
+_RELATIONSHIP_CAP = '$0x41319109'
+_RELATIONSHIP_LOW = '$0xe32a3fbf'
 _COUPLE = 'Jason and Lucia'
 _WARDROBE_BLOCK = 0x9653B39D
 _WARDROBE_CHARACTERS = '$0x32fe6867'
@@ -47,6 +52,9 @@ _ARMOR_CAPACITY_NUMBER = re.compile(
 _OBSERVED_ARMOR_CAPACITY = 150.0
 _PHYSIQUE = 0x46F14889
 _PHYSIQUE_OWNER = {'Lucia': '$0x149f1b42', 'Jason': '$0x6e3c5198'}
+# v0.84: Jason's strength stops at save level 3 (level 4 on screen): a 4 written by an editor was reported stuck in
+# game (low muscle, gym bugs, no way down; Save Garage 1.50 notes) and no game-written save shows Jason at 4.
+_CHAR_LIMIT = {('Jason', 'strength_level'): 3}
 _FITNESS = {
     'strength_level': ('muscle', 'Strength level', '$0x2c4379f2', '$0x6d5fdcac', 4),
     'cardio_level': ('cardio', 'Cardio level', '$0x381bd0ae', '$0xbbacaf36', 3),
@@ -283,7 +291,7 @@ def rows(save):
                 bounds = (None, None) if _CHARACTER_BLOCK in save.readonly else _TEMPERAMENT_RANGE
                 result.append(ConditionRow(name, 'criminal_profile', 'Criminal profile progress',
                                            progress, *bounds,
-                                           note='Raw temperament progress. Named profile thresholds are unverified.'))
+                                           note='+4 = Professional (the best), about -25 = Hardened (both read on a PS5). Lower: Violent, Psycho, Irredeemable (thresholds unknown). Lucia’s may be held by the story.'))
     except (KeyError, TypeError, ValueError):
         pass
 
@@ -299,11 +307,12 @@ def rows(save):
                 note += ' Relationship is locked by story progress.'
             # v0.65: editable. Range 0-100 / 0-3 (Save Garage, Neon Tide). Score and level are written as given: in 105
             # game snapshots the level does not follow fixed score thresholds (62 and 70 are both level 2).
-            for key, label, value, top in (
-                ('relationship', 'Relationship score', score, 100),
-                ('relationship_level', 'Relationship level', level, 3),
+            cap, low = _relationship_caps(data)
+            for key, label, value, bottom, top in (
+                ('relationship', 'Relationship score', score, min(low, score), max(cap, score)),
+                ('relationship_level', 'Relationship level', level, 0, max(3, level)),
             ):
-                result.append(ConditionRow(_COUPLE, key, label, value, 0, top, note=note))
+                result.append(ConditionRow(_COUPLE, key, label, value, bottom, top, note=note))
     except (KeyError, TypeError, ValueError):
         pass
     stat_rows = []
@@ -313,7 +322,8 @@ def rows(save):
         read_only = {_PHYSIQUE, stats.STATS_BLOCK} & save.readonly
         for (name, key), (level, _) in fitness.items():
             _, label, _, _, limit = _FITNESS[key]
-            bounds = (None, None) if read_only else (1, limit + 1)
+            limit = _CHAR_LIMIT.get((name, key), limit)
+            bounds = (None, None) if read_only else (1, max(limit, level) + 1)   # a stuck higher level stays readable
             result.append(ConditionRow(name, key, label, level + 1, *bounds,
                                        'Experimental. Updates physique and stat records.'))
     except (KeyError, TypeError, ValueError, IndexError):
@@ -330,6 +340,36 @@ def rows(save):
             note = 'Stored copies disagree. Applying a value synchronizes all four.'
         result.append(ConditionRow(name, key, _CAPACITIES[key][2], copies[0], *bounds, note))
     return result
+
+
+def _relationship_caps(data):
+    """(cap, lower cap) of the couple's score; 100 / 0 when the save has no caps."""
+    cap, low = data.get(_RELATIONSHIP_CAP), data.get(_RELATIONSHIP_LOW)
+    cap = cap if type(cap) is int and 0 < cap <= 100 else 100
+    low = low if type(low) is int and 0 <= low <= cap else 0
+    return cap, low
+
+
+def max_relationship(save):
+    """v0.78: the couple's relationship to the highest the story allows now: score = relationshipScriptCap, level 3
+    at a cap of 95+ (else 2 from 62, as game saves show), and the locked/disabled flags cleared (Save Garage's
+    override, tested on a PS5: it holds until the final mission is replayed). Returns (score, level) or None."""
+    obj = save.block(_CHARACTER_BLOCK)
+    data = obj['$0x7a47cb05'][f'$0x{_CHARACTER_BLOCK:08x}']
+    score, level = data.get(_RELATIONSHIP), data.get(_RELATIONSHIP_LEVEL)
+    if type(score) is not int or type(level) is not int:
+        return None
+    cap, _ = _relationship_caps(data)
+    new_score = max(score, cap)
+    new_level = max(level, 3 if new_score >= 95 else 2 if new_score >= 62 else level)
+    flags = [k for k in (_RELATIONSHIP_LOCKED, _RELATIONSHIP_DISABLED) if data.get(k) is True]
+    if (new_score, new_level) == (score, level) and not flags:
+        return None
+    data[_RELATIONSHIP], data[_RELATIONSHIP_LEVEL] = new_score, new_level
+    for k in flags:
+        data[k] = False
+    save.stage(_CHARACTER_BLOCK, obj)
+    return new_score, new_level
 
 
 def apply(save, name, *, allow_extended=False, **changes):

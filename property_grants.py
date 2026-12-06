@@ -1,4 +1,4 @@
-"""Grant garages (v0.69): give a garage the way the game records a bought one, so cars can be moved into it.
+"""Grant garages (v0.69; story garages + in-game names v0.79): give a garage the way the game records a bought one, so cars can be moved into it.
 
 Why: "Unlock garage" only sets the unlock-list state. A bought garage also has a record tree in the inventory, and
 moving a car needs its parking row. Owner report: unlocked garages could not take cars.
@@ -11,7 +11,7 @@ Model (our game-written saves, research/repairs/garage_verify.py: 680 owned gara
   unlock list (6DF5D2CF or 7F587594): the property's state = 15 while owned (stockyard 14);
   stat PropertiesOwned (Story000) + 1.
 Ids and per-garage containers: facts listed by Save Garage 1.41 (garagedata PROPERTIES, GPL: facts only), checked
-against our saves (all 680 owned trees match). Only the 12 garages seen in game-written saves are offered.
+against our saves (all 680 owned trees match). Only garages seen in game-written saves are offered (12, plus Del Rio and Southside Storage in v0.79).
 Not written: the $0 "Vice City Real Estate" checking-ledger line the game adds for a purchase (history only).
 """
 from jsav import joaat
@@ -27,17 +27,21 @@ GARAGE_01, GARAGE_02 = joaat('garage_01'), joaat('garage_02')
 # property id: (label, unlock list, owned state, [(container item, container slot, parking item)])
 GARAGES = {
     0x72254FB4: ('Garage 72254FB4', 0x6DF5D2CF, 15, [(0x6DBB8EDF, S_CONTAINER, GARAGE_02)]),
-    0x82398B06: ('Garage 82398B06', 0x7F587594, 15, [(0x25F58E12, S_CONTAINER, GARAGE_01), (0x25F58E12, S_AMBIENT, GARAGE_01)]),
+    0x82398B06: ('Shore Court Garage', 0x7F587594, 15, [(0x25F58E12, S_CONTAINER, GARAGE_01), (0x25F58E12, S_AMBIENT, GARAGE_01)]),
     0xBB1C2BF6: ('Stockyard garage', 0x6DF5D2CF, 14, [(0x30824FC9, S_CONTAINER, GARAGE_02)]),
-    0x3CE76600: ('Starlet garage', 0x6DF5D2CF, 15, [(0xEAAF1456, S_CONTAINER, GARAGE_01)]),
-    0xD11302F8: ('Salton garage', 0x6DF5D2CF, 15, [(0x7B8B2CCA, S_CONTAINER, GARAGE_01)]),
-    0x4035403B: ('Capri garage (tw4 26)', 0x6DF5D2CF, 15, [(0x2E05A8A7, S_CONTAINER, GARAGE_01)]),
-    0x846AE545: ('Belville garage (lo spl 07)', 0x7F587594, 15, [(0xFE9710ED, S_CONTAINER, GARAGE_01)]),
-    0x7223969A: ('Ambrosia garage (tw3 24)', 0x7F587594, 15, [(0x8C8D5DF7, S_CONTAINER, GARAGE_01)]),
-    0x1D2920C4: ('Washington Beach garage', 0x6DF5D2CF, 15, [(0x3E3E4B9B, S_CONTAINER, GARAGE_01)]),
-    0x25797657: ('Ocean Beach garage (sb 03)', 0x6DF5D2CF, 15, [(0x204CFC5A, S_CONTAINER, GARAGE_01)]),
+    0x3CE76600: ('Mitchel Auto Center', 0x6DF5D2CF, 15, [(0xEAAF1456, S_CONTAINER, GARAGE_01)]),
+    0xD11302F8: ('7th Ave Garage', 0x6DF5D2CF, 15, [(0x7B8B2CCA, S_CONTAINER, GARAGE_01)]),
+    0x4035403B: ('Vela Rota Drive Garage', 0x6DF5D2CF, 15, [(0x2E05A8A7, S_CONTAINER, GARAGE_01)]),
+    0x846AE545: ('Persistence Road Garage', 0x7F587594, 15, [(0xFE9710ED, S_CONTAINER, GARAGE_01)]),
+    0x7223969A: ('Wyatt Motors', 0x7F587594, 15, [(0x8C8D5DF7, S_CONTAINER, GARAGE_01)]),
+    0x1D2920C4: ('Bonita Court Garage', 0x6DF5D2CF, 15, [(0x3E3E4B9B, S_CONTAINER, GARAGE_01)]),
+    0x25797657: ('Atlantic Court Garage', 0x6DF5D2CF, 15, [(0x204CFC5A, S_CONTAINER, GARAGE_01)]),
     0x4B6DC92F: ('Ambrosia garage (tw3 22)', 0x7F587594, 15, [(0xFE11E285, S_CONTAINER, GARAGE_01)]),
     0xBA1CA319: ('Garage BA1CA319', 0x7F587594, 15, [(0xF28B5966, S_CONTAINER, GARAGE_01)]),
+    # v0.79: given by the story, not sold. Del Rio (Vanessa's quest) is owned in our game-made (2).zip; Southside
+    # Storage (the 1010 murals quest) is from Save Garage 1.50's list of a player's game-written saves before/after it.
+    0x03A8C82A: ('Del Rio Boulevard Garage', 0x7F587594, 15, [(0x1FAE1F1C, S_CONTAINER, GARAGE_01)]),
+    0x6A1E2FA5: ('Southside Storage (1010 murals)', 0x6DF5D2CF, 15, [(0x7AF61C90, S_CONTAINER, GARAGE_01)]),
 }
 assert GARAGE_02 == 0x87D55CDE and GARAGE_01 == 0xB614395B
 
@@ -73,7 +77,7 @@ def status(save):
 
 def _set_state(save, pid, lst, value):
     obj = save.block(lst); ids, states = unlocks._pairs(obj, lst, mutable=True)
-    if len(ids) != len(states): raise ValueError('Unlock id and state lists differ in length; refusing to edit')
+    if len(ids) != len(states): raise ValueError(f'Unlock lists in block {lst:08X} differ in length ({len(ids)} ids, {len(states)} states); refusing to edit. Was this save edited by another tool or an editor older than v0.65?')
     hits = [i for i, x in enumerate(ids) if x & 0xffffffff == pid]
     if len(hits) != 1: raise ValueError(f'Garage {pid:08X} is not in its unlock list; no game example of adding it')
     if states[hits[0]] != value:

@@ -433,8 +433,27 @@ def source_bytes(save):
     return save.container if save.container is not None else save.raw
 
 
-def load(path, data=None, members=None):
-    """Parse a source, optionally collecting its member names and classifications."""
+def zip_contents(path, data=None):
+    """v1.04: what is inside a ZIP (or a folder), without parsing any save: [(member, kind, size, (y, m, d, H, M, S))].
+    kind: 'story' (an editable story save), 'wrapped' (an ASAV / SLAYER1 story copy) or 'other'."""
+    p = Path(path)
+    if data is None and p.is_dir(): data = folder_zip(p)
+    out = []
+    with zipfile.ZipFile(p if data is None else io.BytesIO(data)) as z:
+        for i in z.infolist():
+            if i.is_dir(): continue
+            with z.open(i) as f: sig = f.read(8)
+            if sig[:4] == b'JSAV': kind = 'story'
+            elif sig[:4] == b'ASAV' and wrapped_story(i.filename): kind = 'story'
+            elif sig == b'SLAYER1\0': kind = 'wrapped'
+            else: kind = 'other'
+            out.append((i.filename, kind, i.file_size, i.date_time))
+    return out
+
+
+def load(path, data=None, members=None, only=None):
+    """Parse a source, optionally collecting its member names and classifications.
+    only (v1.04): a set of ZIP members to open; other story saves are listed but not parsed (saving keeps them as is)."""
     p=Path(path)
     if data is None and p.is_dir():
         data=folder_zip(p)
@@ -449,6 +468,9 @@ def load(path, data=None, members=None):
                 with z.open(i) as f: signature=f.read(8)
                 magic=signature[:4]
                 if magic!=b'JSAV':
+                    if magic==b'ASAV' and wrapped_story(i.filename) and only is not None and i.filename not in only:
+                        if members is not None:members.append((i.filename,'Story save (not opened)'))
+                        continue
                     if magic==b'ASAV' and wrapped_story(i.filename):
                         decoded=_decode_asav(z.read(i))
                         if decoded is not None:
@@ -467,9 +489,13 @@ def load(path, data=None, members=None):
                         kind='Companion or other file'
                     if members is not None:members.append((i.filename,kind))
                     continue
+                if only is not None and i.filename not in only:
+                    if members is not None:members.append((i.filename,'Story save (not opened)'))
+                    continue
                 if i.file_size>MAX_JSAV_BYTES: raise ValueError('JSAV exceeds 64 MiB safety limit')
                 saves[i.filename]=Save(z.read(i))
                 if members is not None:members.append((i.filename,'Editable JSAV v3'))
+            if not saves and only:raise ValueError('None of the chosen saves is in this ZIP any more.')
             if not saves:
                 if wrapped is not None:raise WrappedStoryError(wrapped_story_error(wrapped))
                 raise ValueError(ENCRYPTED_MSG if encrypted else explain(b'PK'))

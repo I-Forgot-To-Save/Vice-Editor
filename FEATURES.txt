@@ -1,6 +1,45 @@
-VICE SAVE EDITOR v0.65 - WHAT IT CAN DO
+VICE SAVE EDITOR v1.20 - WHAT IT CAN DO
 Created by iforgottosave. Unofficial, offline story-mode editor for decrypted GTA VI saves.
 =====================================================================================================
+
+NEW IN v0.78 - v1.20
+- Save › Themes: 57 looks: the pause menu in 25 colours plus Phone, Cartoon, Poster, Pixel and Outline styles.
+- Vehicles, Wardrobe, Weapons, Pocket & tools, Collectibles, Player model, Missions and Unlocks are game-style screens: big list left, the picked item's panel right.
+- Money cards: big balances, a fill bar against the limit, +1K / +10K / +100K quick-add.
+- Start screen lists the last five saves you opened.
+- Focus mode (F11 / View button): only the page; Text size option (Normal / Large / Extra large).
+- Pages laid out as game-menu blocks: action tiles and full-width setting bars.
+- Opening a ZIP lists its files first; only the saves you pick are loaded.
+- Controller support (PlayStation / Xbox / Switch / other) with your pad's button icons in the prompts.
+- Vice Menu in five colours; pages restyled to match.
+- New default look "Vice Menu": game-style tabs across the top (Q / E), pink selection, key prompts.
+- Weapons › Camo & finish: swap to another the game has shown on that gun.
+- Outfits › Take off items worn outside the outfit.
+- World › Game save spots: load in at 28 places the game itself saved a player.
+- Outfits › Lucia's story hair: four story hairstyles no barber sells, optional story colour.
+- Missions › Fix: Raul won't call Lucia (Chapter 4 softlock).
+- Vehicles › Remove tracker: mod shops service the car again.
+- Quick cheats › Cheats before the ending: use your unlocked cheats before the story ends (toggle).
+- Completion › Win Hit 'n' Run VC: all nine VC races won with the game's own records.
+- Scoring hoops keeps Shots, Jump shots, streak and the Eris challenge in step.
+- Shared vehicle codes: aircraft and boats only go into storage that already holds one.
+- 2,600 more names: social posts, news headlines, accounts, places and phone texts.
+- World › Map › Discover all shops & places: all 28 shop/place categories discovered the game's way.
+- Character condition › Max all also maxes skills (99) and the special ability meter (100).
+- Fill up tops up vapes, joints and Manifesticks to the game's own amounts.
+- Plates: the part after the emblem must have 3 characters, so the game keeps your plate.
+- Stunts: 130th stunt jump; county counts on Progress › Stunts follow Every stunt.
+- Unlock all clothing skips story-given garments (avoids a Bird in the Hand softlock).
+- Collectibles: gold doubloons, meteorites, Ahol street art, scan targets, magazines, books and watches named.
+- World › Map: reveal also marks regions visited (map trophy); All but one region leaves one for the game.
+- Jason's strength stops at level 4 (a 5 was reported stuck in game).
+- Character condition › Max all also sets the criminal profile to +4 (Professional).
+- Unlocks › Unlock activity menus; bulk unlocks no longer set story-flow entries early (e.g. 1010 murals).
+- 6,000+ item and 4,500+ garment names in the game's own words (wardrobe, outfits, items, weapons).
+- Completion › Stunts…: finish found stunts, or every stunt (397), with all counters and map bits in step.
+- Completion › Robberies…: banks, payday loan stores, smash 'n' grabs and stick-ups fully hit, counters in step.
+- Scooter Bros › Grant garages…: Southside Storage (1010 murals reward) and Del Rio Boulevard Garage; in-game names.
+- Super Jump cheat (62 cheats). Relationship limited to the story cap; Max all raises it there.
 
 NEW IN v0.75
 - Raw save data editor: named fields, a Means column for ids, and a Tables tab that shows every list of records as
@@ -29,7 +68,8 @@ NEW IN v0.70
 
 NEW IN v0.69
 - Vehicles › Turbo, transmission, nitrous…: fit the three performance upgrades to a stored car.
-- Scooter Bros › Grant garages…: own garages properly (with parking), so Move to garage works for them.
+- Scooter Bros › Grant garages…: own garages properly (with parking), so Move to garage works for them. Includes
+  the story garages Del Rio Boulevard Garage and Southside Storage (1010 murals reward).
 - About 1,800 more items, unlocks, contacts, missions and bank lines shown by their in-game names; Weed, Purple
   Drank and Pills in trunks can now be edited.
 

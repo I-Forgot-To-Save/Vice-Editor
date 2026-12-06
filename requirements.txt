@@ -1,3 +1,4 @@
 PyQt6>=6.12,<6.13
 cryptography>=42
 lz4>=4.3
+pygame>=2.5   # v1.02 controller support (optional: the editor runs without it)

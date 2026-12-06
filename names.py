@@ -429,6 +429,18 @@ for _h, _n in _VSPEC.items():
 from text_labels_data import ENGLISH as _TXT
 for _h, _t in _TXT.items():
     GAME_TEXT.setdefault(_h, _t)
+# v0.81: the game's own item / garment / vehicle names (item database text), as listed by Save Garage
+# (devtools/build_game_item_names.py). Display only; lowest priority.
+from game_item_names_data import ITEMS as _GI, GARMENTS as _GG, VEHICLES as _GV
+for _d in (_GI, _GG, _GV):
+    for _h, _t in _d.items():
+        GAME_TEXT.setdefault(_h, _t)
+# v0.91: on-screen text for ids in saves (places, phone texts; social posts, news headlines, accounts) as listed by
+# Save Garage textlabels.py (devtools/build_sg_text_labels.py). Display only; lowest priority.
+from sg_text_labels_data import TEXT as _SGT, SUFFIX_TEXT as _SGS
+for _d in (_SGT, _SGS):
+    for _h, _t in _d.items():
+        GAME_TEXT.setdefault(_h, _t)
 EVIDENCE = {**{joaat(n): 'inferred' for n in INFERRED}, **{joaat(n): 'game data' for n in GAME_DATA}, **{joaat(n): 'built-in' for n in KNOWN}}
 
 

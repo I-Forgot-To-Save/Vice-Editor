@@ -138,9 +138,32 @@ def storages(save):
     return [(g, p, label) for (g, p), label in seen.items()]
 
 
+# v0.90: aircraft and boats don't spawn from a car garage (Save Garage notes); in our saves the game parks aircraft only
+# in vehicle_storage_exclusive (5 of 5), never in garage_0x or personal storage. Such a code goes only into a storage
+# that already holds a vehicle of the same class.
+SPECIAL_CLASSES = ('PROG_VEHICLES_AIRCRAFT', 'PROG_VEHICLES_WATERCRAFT')
+
+
+def _model_class(item):
+    from vehicle_models_data import ALL_VEHICLE_MODELS
+    return next((c for h, _, c, _ in ALL_VEHICLE_MODELS if h == item & 0xffffffff), None)
+
+
+def _check_storage(save, doc, group, parent_guid):
+    cls = _model_class(doc['cols'][COL_ITEM])
+    if cls not in SPECIAL_CLASSES: return
+    for v in vehicles.vehicles(save):
+        if v['group'] != group or _model_class(int(v['model'], 16)) != cls: continue
+        t = groups(save.block(BLOCK))[group][vehicles.VEHICLE_TABLE]; i = _col(t, COL_GUID).index(v['uid'])
+        if _col(groups(save.block(BLOCK))[group], '$0xd558e4da')[_col(t, COL_PARENT)[i]] == parent_guid: return
+    kind = 'an aircraft' if cls.endswith('AIRCRAFT') else 'a boat'
+    raise ValueError(f"This code holds {kind}, which doesn't spawn from a car garage. Pick a storage that already holds {kind}.")
+
+
 def insert_code(save, code, group, parent_guid, space=0):
-    """EXPERIMENTAL: add the vehicle in `code` as a new vehicle under parent_guid (a storage that holds vehicles)."""
+    """Add the vehicle in `code` as a new vehicle under parent_guid (a storage that holds vehicles)."""
     doc = read_code(code)
+    _check_storage(save, doc, group, parent_guid)
     if len(vehicles.vehicles(save)) >= VEHICLE_LIMIT: raise ValueError(f'This save already has {VEHICLE_LIMIT} vehicles (the phone limit)')
     if space not in SPACES: raise ValueError(f'Use a space the game uses: {", ".join(map(str, SPACES))}')
     obj = save.block(BLOCK); g = groups(obj)[group]; t = g.get(vehicles.VEHICLE_TABLE)
@@ -154,10 +177,14 @@ def insert_code(save, code, group, parent_guid, space=0):
         used = {r[vehicles.P_ID] & 0xffffffff for r in vehicles._rows(pobj)} | {x & 0xffffffff for x in _col(t, vehicles.PAYLOAD_REF)}
         rng = random.SystemRandom(); new_id = 0
         while not new_id or new_id in used: new_id = rng.randrange(1, 2**32)
+        sections = vehicles.parse(data, zlib.crc32(data))['sections']
+        plate = sections.get(vehicles.PLATE_TAG)
+        if plate and plate['length'] == 8:
+            offset = plate['offset']
+            data = data[:offset] + vehicles.plate_bytes('NEW1') + data[offset + 8:]
         crc = zlib.crc32(data)
         prow = {vehicles.P_ID: new_id - 2**32 if new_id > 2**31 - 1 else new_id, '$0x68c27e33': 1,
                 vehicles.P_CRC: crc, vehicles.P_DATA: {'$content': 'char_array', '$data': list(data)}}
-        vehicles.parse(data, crc)   # raises if the payload sections do not add up
         cols[vehicles.PAYLOAD_REF] = prow[vehicles.P_ID]
     else:
         cols[vehicles.PAYLOAD_REF] = 0

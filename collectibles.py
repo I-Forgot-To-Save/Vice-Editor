@@ -9,6 +9,18 @@ The game may award other records separately.
 """
 import datetime
 from collectible_data import COLLECTIBLES
+from collectible_families_data import FAMILIES
+
+# v0.85: label the numbered families (gold doubloons, meteorites, Ahol street art, scan targets, magazines, watches...)
+# that collectible_data leaves unnamed (devtools/build_collectible_families.py; every id is in our saves' tables).
+for _h, (_label, _cat) in FAMILIES.items():
+    if _h in COLLECTIBLES:
+        _old = COLLECTIBLES[_h]
+        COLLECTIBLES[_h] = (_label, _cat, _old[2], _old[3])
+# A gold doubloon or meteorite picked up in game: entry (time, 5, kind 1) and numcollected/collectibles + 1 each
+# (a player's game-written before/after pair, Save Garage 1.50 notes: 627 -> 629 for one of each).
+PIECE_COUNTER = ('numcollected', 'collectibles', 'Story000')
+COUNTED_PIECES = ('Gold doubloons', 'Meteorites')
 from jsav import joaat
 from world import saved_at
 
@@ -67,7 +79,7 @@ def mark_found(save, row=None):
     """Mark supported tracker records found. A row selects one entry in rows(save) order."""
     obj = save.block(BLOCK)
     block = obj['$0x7a47cb05']['$0xe4fcc5fa']
-    changed = skipped = offset = 0
+    changed = skipped = offset = pieces = 0
     stamp = None
     for table, key in TABLES.items():
         record = block[key]
@@ -98,12 +110,18 @@ def mark_found(save, row=None):
                 dates[index] = stamp
             states[index] = FOUND
             changed += 1
+            pieces += COLLECTIBLES.get(entry & 0xffffffff, ('', ''))[1] in COUNTED_PIECES
         offset += len(entries)
     if row is not None and not 0 <= row < offset:
         raise ValueError('Collectible row no longer exists')
     if changed:
         save.stage(BLOCK, obj)
         sync_card_counter(save)
+        if pieces:
+            import stats
+            r = [r for r in stats.all_rows(save) if (r['stat'], r['item'], r['scope']) == PIECE_COUNTER]
+            if len(r) == 1 and type(r[0]['value']) is int:
+                stats.set_any(save, r[0]['table'], r[0]['index'], r[0]['value'] + pieces, r[0]['value'])
     return changed, skipped
 
 

@@ -58,12 +58,13 @@ import legacy_window as lw
 from multi_compare import compare_files
 from jsav import load, capture_source, WrappedStoryError
 from validation import validate_export,write_new_file
+import menu_shell, gamepad, pad_nav
 from research import export_package, export_folder
 from structural_research import report as structural_report
 from typed_research import compare as typed_report
 from binary_research import report as binary_report
 import json
-VERSION='0.77'
+VERSION='1.20'
 LABELS.update({0xd3f59a5e:'Inventory (items, money, vehicles, weapons, wardrobe)',0xe528fe31:'Player position, character (code)',0xec2a7ce9:'Player position, clock timestamp, save time (script)',0x765fb4e3:'World clock (0-based month)',0x6296c122:'Bank ledgers (checking, savings)',0x5399d3f4:'World clock copy / records',0x0635cbd9:'Statistics tables',0x7e56d644:'Vehicle customisation records (plates)',0x940e954d:'Packed flags',0xc5c89169:'Script variables',0x9653b39d:'Duplicate-key data',0x557e6aef:'Indexed catalog',0xd78473bf:'Fixed state table'})
 STYLE=THEME_STYLE   # v0.34 Leonida dusk (theme.py); the v0.27 sheet stays in ui.py
 COLLECTION_GROUPS=('Vehicles','Activities','Animals','Weapons','Equip')
@@ -78,22 +79,28 @@ class Window(BaseWindow):
         self.source_bytes=None;self.source_is_zip=False;self.exported={};self.import_members=[]
         self.settings=QSettings('iforgottosave','ViceSaveEditor');self.headings=[];self.theme_key=None;self.buttons=[];self.pages=[];self.account_rows=[];self.ammunition_rows=[]
         self.setup_language()
-        root=QWidget();self.setCentralWidget(root);outer=QHBoxLayout(root);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0)
+        root=QWidget();self.setCentralWidget(root);rootv=QVBoxLayout(root);rootv.setContentsMargins(0,0,0,0);rootv.setSpacing(0)
         root.setObjectName('root')
-        rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(252);r=QVBoxLayout(rail);r.setContentsMargins(6,10,4,10);r.setSpacing(0)
+        # v1.01 Vice Menu shell (menu_shell.py): title header, section tabs, prompts; shown only in that theme
+        self.menu_header=menu_shell.MenuHeader('VICE SAVE EDITOR','GTA VI story saves · v'+VERSION);rootv.addWidget(self.menu_header)
+        self.menu_tabs=menu_shell.SectionTabs();self.menu_tabs.picked.connect(self.menu_tab);rootv.addWidget(self.menu_tabs);rootv.addSpacing(0)
+        body=QWidget();body.setObjectName('menubody');outer=QHBoxLayout(body);outer.setContentsMargins(0,0,0,0);outer.setSpacing(0);rootv.addWidget(body,1);self.menu_body=outer
+        self.menu_prompts=menu_shell.DevicePrompts();rootv.addWidget(self.menu_prompts)
+        rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(252);self.rail=rail;r=QVBoxLayout(rail);r.setContentsMargins(6,10,4,10);r.setSpacing(0)
         self.brand=BrandMark('GTA VI story saves · v'+VERSION);r.addWidget(self.brand)
         # Logical page list (index = page number, used by handlers and tests); the visible tree below drives it.
-        self.page_names=['Overview','Money & banking','Ammunition','World & location','Inventory','Save comparison','Research tools','Research results','Statistics','Vehicles','Unlocks & cheats','Collections','Weapons','Pocket & tools','Player model','Collectibles','Stats','Challenges','Game data','Scooter Bros','Save slots','Wardrobe','Completion','Character condition','Missions']
+        self.page_names=['Overview','Money & banking','Ammunition','World & location','Inventory','Save comparison','Research tools','Research results','Statistics','Vehicles','Unlocks & cheats','Collections','Weapons','Pocket & tools','Player model','Collectibles','Stats','Challenges','Game data','Scooter Bros','Save slots','Wardrobe','Completion','Character condition','Missions','Themes']
         self.nav=QListWidget();self.nav.setObjectName('nav');self.nav.addItems([tr(name) for name in self.page_names]);self.nav.setVisible(False);r.addWidget(self.nav)
         # v0.34: collapsible sections -> pages -> sub-menus (a sub-menu entry is a filter or tab on that page)
         self.nav_sub=None;self.nav_sub_page=None;T=self.nav_tree=NavTree(self.nav_pick);r.addWidget(T,1)
         T.on_contents=self.nav_content_pick;T.has_save=lambda:bool(self.saves)
-        sec=T.section('Save');T.item(sec,0,'home','Overview');T.item(sec,20,'slots','Save slots')
+        sec=T.section('Save');T.item(sec,0,'home','Overview');T.item(sec,20,'slots','Save slots');T.item(sec,25,'theme','Themes')   # v1.05
         sec=T.section('Character');T.item(sec,1,'money','Money && banking',contents=self.nav_money);T.item(sec,13,'list','Pocket && tools',[('pocket','Pocket'),('tool','Tools'),('storage','Safehouse storage')],contents=self.nav_pocket);T.item(sec,2,'ammo','Ammunition');T.item(sec,12,'weapon','Weapons',contents=self.nav_weapons);T.item(sec,21,'outfit','Wardrobe',contents=self.nav_wardrobe);T.item(sec,14,'person','Player model');T.item(sec,23,'health','Character condition');T.item(sec,4,'list','Every record')   # v0.77: inventory joins Character
         sec=T.section('Garage');T.item(sec,9,'car','Vehicles',contents=self.nav_vehicles);T.item(sec,19,'scooter','Scooter Bros')
         sec=T.section('World');T.item(sec,3,'location','Location && time')
         sec=T.section('Progress');T.item(sec,24,'flag','Missions');T.item(sec,17,'flag','Challenges');T.item(sec,22,'done','Completion');T.item(sec,10,'star','Unlocks && cheats',[(c,c) for c,_ in unlock_tools.CATEGORIES]);T.item(sec,11,'diamond','Collections',[(g,g) for g in COLLECTION_GROUPS]);T.item(sec,15,'location','Collectibles');T.item(sec,16,'stats','Stats')   # v0.77: story first
         adv=T.section('Advanced');T.item(adv,8,'stats','Statistics');T.item(adv,5,'slots','Compare saves');T.item(adv,6,'search','Research tools');T.item(adv,18,'database','Game data')
+        for title in T.sections:self.menu_tabs.add(title)
         self.nav_group=QButtonGroup(self);self.nav_group.setExclusive(True);self.nav_buttons={}
         for page,it in T.items.items():self.nav_group.addButton(it.button);self.nav_buttons[page]=it.button
         self.advanced_widgets=[adv]
@@ -118,9 +125,12 @@ class Window(BaseWindow):
         self.palette_button=self.button('',self.open_palette,False,False);self.palette_button.setIcon(icon('search'));self.palette_button.setAccessibleName('Search');self.palette_button.setObjectName('iconbtn');self.palette_button.setToolTip(tr('Jump to any page or category (Ctrl+K)'));bar.addWidget(self.palette_button)
         self.deck_button=self.button('',self.open_deck,False,False);self.deck_button.setIcon(icon('deck'));self.deck_button.setAccessibleName('Page deck');self.deck_button.setObjectName('iconbtn');self.deck_button.setToolTip(tr('Deck: every page on a 3D ring (Ctrl+Space)'));bar.addWidget(self.deck_button)
         self.theme_button=self.button('',lambda:None,False,False);self.theme_button.setIcon(icon('theme'));self.theme_button.setAccessibleName('Theme');self.theme_button.setObjectName('iconbtn');self.theme_button.setToolTip(tr('Theme, character accent and page turns'));tm=QMenu(self.theme_button);self.theme_actions={}
-        for name,t in themes.THEMES.items():
-            a=QAction(name,self);a.setCheckable(True);a.setToolTip(t['desc']);a.triggered.connect(lambda _=False,n=name:self.set_theme(n));tm.addAction(a);self.theme_actions[name]=a
-        tm.addSeparator();self.accent_action=QAction('Accent follows the character (Lucia / Jason)',self);self.accent_action.setCheckable(True);self.accent_action.toggled.connect(lambda on:(self.settings.setValue('accent_follow',on),self.apply_theme()));tm.addAction(self.accent_action)
+        tm.addAction(QAction('All themes with previews (Save › Themes)…',self,triggered=lambda:self.nav_pick(25,None)));tm.addSeparator()
+        for group,desc,names in themes.groups():   # v1.06: one sub-menu per group
+            sm=tm.addMenu(group);sm.setToolTipsVisible(True)
+            for name in names:
+                t=themes.THEMES[name];a=QAction(themes.short_name(name),self);a.setCheckable(True);a.setToolTip(t['desc']);a.triggered.connect(lambda _=False,n=name:self.set_theme(n));sm.addAction(a);self.theme_actions[name]=a
+        tm.addSeparator();self.accent_action=QAction('Recolour to match who you play as (Lucia / Jason)',self);self.accent_action.setCheckable(True);self.accent_action.toggled.connect(lambda on:(self.settings.setValue('accent_follow',on),self.apply_theme()));tm.addAction(self.accent_action)
         self.turn_action=QAction('3D page turns',self);self.turn_action.setCheckable(True);self.turn_action.toggled.connect(lambda on:self.settings.setValue('page_turns',on));tm.addAction(self.turn_action)
         self.theme_button.setMenu(tm);bar.addWidget(self.theme_button)
         bar.addWidget(self.make_language_button())
@@ -156,15 +166,27 @@ class Window(BaseWindow):
         self._toolbar=bar
         self.info=self.label('No save open','hint');self.info.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter);self.info.setMinimumWidth(0);self.info.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         self.crumb=self.label('','crumb');self.crumb.setTextFormat(Qt.TextFormat.RichText)
-        status=QHBoxLayout();status.setSpacing(14);status.addWidget(self.crumb);status.addStretch(1);status.addWidget(self.info);status.addWidget(self.dirty_label);hl.addLayout(status);line=QFrame();line.setObjectName('sunsetline');m.addWidget(line)
+        self.focus_exit=self.button('Show menus (F11)',lambda:self.set_focus_mode(False),False,False);self.focus_exit.hide()   # v1.09
+        status=QHBoxLayout();status.setSpacing(14);status.addWidget(self.crumb);status.addStretch(1);status.addWidget(self.focus_exit);status.addWidget(self.info);status.addWidget(self.dirty_label);hl.addLayout(status);line=QFrame();line.setObjectName('sunsetline');m.addWidget(line)
         self.stack=QStackedWidget();m.addWidget(self.stack,1)
         self.tabs=QStackedWidget() # inventory at index 0, research results at index 1
-        self.make_pages();self.stack.addWidget(self.tabs)
-        self.nav.currentRowChanged.connect(self.navigate);self.nav.currentRowChanged.connect(self.sync_nav);self.nav.itemClicked.connect(self.return_from_report);self.slots.currentIndexChanged.connect(self.slot);self.tabs.currentChanged.connect(self.result_changed)
+        self.make_pages();self.make_theme_page();self.stack.addWidget(self.tabs)
+        import page_polish;self.polish_counts=[page_polish.polish(pg) for pg in self.pages+[self.tabs] if pg is not None]   # v1.08: game-menu blocks
+        self.nav.currentRowChanged.connect(self.navigate);self.nav.currentRowChanged.connect(self.sync_nav);self.nav.itemClicked.connect(self.return_from_report);self.slots.currentIndexChanged.connect(self.slot);self.slots.currentIndexChanged.connect(lambda _:self.update_menu_info());self.tabs.currentChanged.connect(self.result_changed)
         self.keys=[]
         self.palette=CommandPalette(root,self.palette_pick);self.deck=DeckView(root,lambda page:self.nav_pick(page,None));self.turn=PageTurn(self.stack)
         for key,fn in [('Ctrl+K',self.open_palette),('Ctrl+Space',self.open_deck),('Ctrl+O',self.open),('Ctrl+S',self.save_source),('Ctrl+Shift+S',self.save_as),('Ctrl+Alt+Z',self.undo),('Ctrl+Alt+Y',self.redo)]:
             q=QShortcut(QKeySequence(key),self);q.activated.connect(fn);self.keys.append(q)
+        self.menu_keys=[];self.focus_mode=False;self._focus_saved={}
+        q=QShortcut(QKeySequence('F11'),self);q.activated.connect(lambda:self.set_focus_mode(not self.focus_mode));self.keys.append(q)   # v1.09
+        # v1.02 controller: SDL pad -> pad_nav; prompts follow the last input used (pad or keyboard)
+        self.input_kind='keyboard';self.gamepad=gamepad.Gamepad(self)
+        self.gamepad.pressed.connect(self.pad_button);self.gamepad.scroll.connect(lambda dy:pad_nav.scroll_page(self,dy));self.gamepad.device.connect(self.pad_device)
+        self.key_watch=gamepad.KeyWatch(lambda:self.set_input_kind('keyboard'));QApplication.instance().installEventFilter(self.key_watch)
+        for key,d in (('Ctrl+PgUp',-1),('Ctrl+PgDown',1)):
+            q=QShortcut(QKeySequence(key),self);q.activated.connect(lambda d=d:self.pad_page(d));self.menu_keys.append(q)
+        for key,d in (('Q',-1),('E',1)):   # v1.01: section tabs, Vice Menu only (text boxes keep their letters)
+            q=QShortcut(QKeySequence(key),self);q.activated.connect(lambda d=d:self.menu_tab(self.menu_tabs.step(d)));self.menu_keys.append(q)
         geometry=self.settings.value('geometry')
         if geometry:self.restoreGeometry(geometry)
         adv=self.settings.value('advanced',False);self.adv_toggle.setChecked(adv in (True,'true','1',1));self.adv_toggle.toggled.connect(self.show_advanced);self.show_advanced(self.adv_toggle.isChecked())
@@ -407,7 +429,9 @@ class Window(BaseWindow):
         self.welcome=QFrame();self.welcome.setObjectName('welcome');wl=QVBoxLayout(self.welcome);wl.setContentsMargins(40,48,40,48);wl.setSpacing(12)
         wl.addWidget(self.label('Open a decrypted save to begin','welcome_title'),0,Qt.AlignmentFlag.AlignHCenter)
         t=self.label('Open or drop a decrypted ZIP, an extracted save folder, or a story file containing JSAV. Edits stay in memory until you save or export.','muted');t.setWordWrap(True);t.setAlignment(Qt.AlignmentFlag.AlignHCenter);wl.addWidget(t)
-        ob=self.button('Open save…',self.open,True,False);ob.setMinimumWidth(200);wl.addWidget(ob,0,Qt.AlignmentFlag.AlignHCenter);l.addWidget(self.welcome)
+        ob=self.button('Open save…',self.open,True,False);ob.setMinimumWidth(200);ob.setMinimumHeight(48);wl.addWidget(ob,0,Qt.AlignmentFlag.AlignHCenter);l.addWidget(self.welcome)
+        self.recent_title=self.label('Recent saves','section');wl.addSpacing(10);wl.addWidget(self.recent_title,0,Qt.AlignmentFlag.AlignHCenter)   # v1.19
+        self.recent_box=QVBoxLayout();self.recent_box.setSpacing(8);wl.addLayout(self.recent_box);self.refresh_recent()
         self.dashboard=QWidget();dl=QVBoxLayout(self.dashboard);dl.setContentsMargins(0,0,0,0);dl.setSpacing(14);l.addWidget(self.dashboard)
         self.ov_title=self.label('','section');dl.addWidget(self.ov_title)
         grid=self.dashboard_grid=QGridLayout();grid.setSpacing(12);dl.addLayout(grid);self.dashboard_cards=[];self.dashboard_columns=4;self.stats_cards={};self.quick_edits={};self.quick_accounts={};self.quick_widgets={}
@@ -447,6 +471,7 @@ class Window(BaseWindow):
         actions.addWidget(self.button('Max consumables…',lambda:self.fill_up('consumables')))
         actions.addWidget(self.button('Remove map fog…',lambda:self.reveal_map(True,True)))
         actions.addWidget(self.button('Unlock all cheats…',self.unlock_all_cheats))
+        actions.addWidget(self.button('Cheats before the ending',self.toggle_cheats_before_ending))   # v0.94
         actions.addWidget(self.button('Complete all collections…',self.complete_collections))
         actions.addWidget(self.button('Find all collectibles…',lambda:self.mark_collectibles(True)))
         actions.addWidget(self.button('Completion boost…',self.quick_completion))
@@ -479,7 +504,7 @@ class Window(BaseWindow):
         c=self.card(l,'Position');row=QHBoxLayout();c.addLayout(row);self.xyz=[]
         for axis in 'XYZ':
             col=QVBoxLayout();col.addWidget(self.label(axis,'muted'));v=QLineEdit();col.addWidget(v);row.addLayout(col);self.xyz.append(v)
-        prow=QHBoxLayout();c.addLayout(prow);prow.addWidget(self.button('Apply position',self.apply_coords,True));prow.addWidget(self.button('Copy from other snapshot…',self.position_from_snapshot));prow.addWidget(self.button('Save as bookmark…',self.bookmark_position));prow.addWidget(self.button('Go to bookmark…',self.load_bookmark));c=self.card(l,'In-game date and time');self.date_value=QLineEdit();self.date_value.setPlaceholderText(tr('YYYY-MM-DD HH:MM:SS'));c.addWidget(self.date_value);c.addWidget(self.button('Apply date and time',self.apply_clock,True));self.notice(l,'A bad position can load you inside a wall or under the map. Use bookmarks or copy a position from another save.','warning');l.addStretch()
+        prow=QHBoxLayout();c.addLayout(prow);prow.addWidget(self.button('Apply position',self.apply_coords,True));prow.addWidget(self.button('Copy from other snapshot…',self.position_from_snapshot));prow.addWidget(self.button('Game save spots…',self.teleport_spot));prow.addWidget(self.button('Save as bookmark…',self.bookmark_position));prow.addWidget(self.button('Go to bookmark…',self.load_bookmark));c=self.card(l,'In-game date and time');self.date_value=QLineEdit();self.date_value.setPlaceholderText(tr('YYYY-MM-DD HH:MM:SS'));c.addWidget(self.date_value);c.addWidget(self.button('Apply date and time',self.apply_clock,True));self.notice(l,'A bad position can load you inside a wall or under the map. Use bookmarks or copy a position from another save.','warning');l.addStretch()
         import upkeep
         c=self.card(l,'Weather');wrow=QHBoxLayout();c.addLayout(wrow);wrow.addWidget(self.label('Season','muted'))
         self.season_box=QComboBox();self.season_box.addItems([tr(n) for n in upkeep.SEASONS]);wrow.addWidget(self.season_box)
@@ -503,7 +528,7 @@ class Window(BaseWindow):
         c=self.card(l,'Map');self.map_label=self.label('Open a save to see how much of Leonida you have uncovered.','muted');self.map_label.setWordWrap(True);c.addWidget(self.map_label)
         self.map_regions=self.label('','hint');self.map_regions.setWordWrap(True);c.addWidget(self.map_regions)
         mrow=QHBoxLayout();c.addLayout(mrow);self.map_all=self.button('Reveal the whole map',lambda:self.reveal_map(True,True),True);mrow.addWidget(self.map_all)
-        mrow.addWidget(self.button('Regions only',lambda:self.reveal_map(False,True)));mrow.addStretch()
+        mrow.addWidget(self.button('Regions only',lambda:self.reveal_map(False,True)));mrow.addWidget(self.button('All but one region',lambda:self.reveal_map(True,True,leave_one=True)));mrow.addWidget(self.button('Discover all shops && places',self.discover_places));mrow.addStretch()   # v0.84/v0.89
         self.notice(l,'Uncovering adds the missing areas to the list the game keeps of places you have explored; nothing you found is removed.')
         self.pages.append(None) # inventory uses nested stack
         p,l=self.page('Compare saves','See what changed between this snapshot and another save.');self.add_page(p);c=self.card(l,'Compare');c.addWidget(self.button('What changed? (vs another snapshot or save)…',self.readable_compare,True));c.addWidget(self.button('New records since an older save (name purchases)…',self.purchases_report));c.addWidget(self.button('Block-by-block comparison…',self.compare));c.addWidget(self.button('Compare external archives…',self.compare_external));self.notice(l,'"New records" lists what was added since an older save in the order it happened, which is how unnamed items get identified.');l.addStretch()
@@ -521,28 +546,63 @@ class Window(BaseWindow):
         self.stat_rows=[];self.stat_filter.textChanged.connect(self.filter_stats);self.stat_table.currentCellChanged.connect(self.stat_selected)
         self.notice(l,'Most raw statistics are unidentified; the game may recalculate some of them.')
         p,l=self.page('Vehicles','Your stored vehicles. Pick one to change its licence plate, swap its modifications or turn it into another car.');self.add_page(p)
-        self.vehicle_filter=QLineEdit();self.vehicle_filter.setPlaceholderText(tr('Filter by vehicle, plate, location or ID…'));l.addWidget(self.vehicle_filter)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1)   # v1.10 garage screen: list left, the picked car right
+        left=QVBoxLayout();left.setSpacing(8);split.addLayout(left,4)
+        self.vehicle_filter=QLineEdit();self.vehicle_filter.setPlaceholderText(tr('Filter by vehicle, plate, location or ID…'));left.addWidget(self.vehicle_filter)
         self.vehicle_filter.textChanged.connect(self.filter_vehicles)
-        self.vehicle_table=self.table(['Vehicle','Plate','Stored at','Space','Special version','Payload ID']);l.addWidget(self.vehicle_table,1);self.vehicle_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('New plate','muted'));self.plate_value=QLineEdit();self.plate_value.setMaxLength(8);self.plate_value.setPlaceholderText(tr('e.g. ABC 123 (shown as ABC ▪ 123); up to 8'));self.plate_value.setToolTip(tr('The state emblem covers positions 4–5, so ABC123 or ABC 123 is written as ABC  123, like the game. A full 8-character plate is kept as typed.'));row.addWidget(self.plate_value,1);self.plate_apply=self.button('Apply to selected',self.apply_plate,True);row.addWidget(self.plate_apply);row.addWidget(self.button('Apply to all plates…',lambda:self.apply_plate(True)))
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Change model to','muted'));self.swap_box=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);self.swap_models=sorted(vehicle_tools.swap_models(),key=lambda m:m[1].lstrip("'0123456789 ").lower());self.swap_box.set_entries(vehicle_tools.model_picker_entries(self.swap_models));row.addWidget(self.swap_box.group_box);row.addWidget(self.swap_box,1);self.swap_apply=self.button('Change model',self.apply_swap);row.addWidget(self.swap_apply)
-        row=FlowLayout(spacing=8);l.addLayout(row)
+        self.vehicle_table=self.table(['Vehicle','Plate','Stored at','Space','Special version','Payload ID']);left.addWidget(self.vehicle_table,1);self.vehicle_table.setObjectName('bigrows')
+        for c in (2,3,4,5):self.vehicle_table.setColumnHidden(c,True)
+        self.id_columns=[(t,c) for t,c in getattr(self,'id_columns',[]) if t is not self.vehicle_table]   # the panel shows the ID
+        hh=self.vehicle_table.horizontalHeader();hh.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);hh.setSectionResizeMode(1,QHeaderView.ResizeMode.ResizeToContents)
+        self.vehicle_table.verticalHeader().setDefaultSectionSize(46);self.vehicle_table.setMinimumHeight(560);self.vehicle_table.setMinimumWidth(340);self.vehicle_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.vehicle_count=self.label('','hint');left.addWidget(self.vehicle_count)
+        detail=QFrame();detail.setObjectName('detailpanel');dl=QVBoxLayout(detail);dl.setContentsMargins(24,18,24,20);dl.setSpacing(12);split.addWidget(detail,7)
+        self.vehicle_detail=detail
+        top=QHBoxLayout();dl.addLayout(top);self.vehicle_title=QLabel(tr('Pick a vehicle'));self.vehicle_title.setObjectName('detailtitle');self.vehicle_title.setWordWrap(True);top.addWidget(self.vehicle_title,1)
+        self.vehicle_plate_badge=QLabel('');self.vehicle_plate_badge.setObjectName('platebadge');self.vehicle_plate_badge.setAlignment(Qt.AlignmentFlag.AlignCenter);top.addWidget(self.vehicle_plate_badge,0,Qt.AlignmentFlag.AlignTop)
+        facts=QGridLayout();facts.setHorizontalSpacing(28);facts.setVerticalSpacing(4);dl.addLayout(facts);self.vehicle_facts={}
+        for k,(cap) in enumerate(('Stored at','Space','Special version','Payload ID')):
+            c=self.label(cap,'fieldlabel');v=QLabel('—');v.setObjectName('detailvalue');v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            facts.addWidget(c,0,k);facts.addWidget(v,1,k);self.vehicle_facts[cap]=v
+        dl.addWidget(self.label('Licence plate','section'))
+        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('New plate','muted'));self.plate_value=QLineEdit();self.plate_value.setMaxLength(8);self.plate_value.setPlaceholderText(tr('e.g. ABC 123 (shown as ABC ▪ 123); up to 8'));self.plate_value.setToolTip(tr('The state emblem covers positions 4–5, so ABC123 or ABC 123 is written as ABC  123, like the game. A full 8-character plate is kept as typed.'));row.addWidget(self.plate_value,1);self.plate_apply=self.button('Apply to selected',self.apply_plate,True);row.addWidget(self.plate_apply);row.addWidget(self.button('Apply to all plates…',lambda:self.apply_plate(True)))
+        dl.addWidget(self.label('Turn it into another car','section'))
+        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('Change model to','muted'));self.swap_box=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);self.swap_models=sorted(vehicle_tools.swap_models(),key=lambda m:m[1].lstrip("'0123456789 ").lower());self.swap_box.set_entries(vehicle_tools.model_picker_entries(self.swap_models));row.addWidget(self.swap_box.group_box);row.addWidget(self.swap_box,1);self.swap_apply=self.button('Change model',self.apply_swap);row.addWidget(self.swap_apply)
+        dl.addWidget(self.label('Parts fitted','section'));self.mod_table=self.table(['Modification','Fitted part','Availability']);mh=self.mod_table.horizontalHeader();mh.setSectionResizeMode(0,QHeaderView.ResizeMode.ResizeToContents);mh.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch);mh.setSectionResizeMode(2,QHeaderView.ResizeMode.ResizeToContents);self.mod_table.setMinimumHeight(340);self.mod_table.verticalHeader().setDefaultSectionSize(52);dl.addWidget(self.mod_table,1)
+        row=QHBoxLayout();dl.addLayout(row)
+        self.mod_add=self.button('Add missing parts…',self.add_missing_mods,loaded=False);self.mod_add.setEnabled(False);row.addWidget(self.mod_add)
+        b=self.button('Turbo, transmission, nitrous…',self.add_vehicle_upgrades);b.setToolTip(tr('Fit turbo, transmission and nitrous to the selected stored car.'));row.addWidget(b)   # v0.69
+        dl.addWidget(self.label('Garage','section'))
+        row=FlowLayout(spacing=8);dl.addLayout(row)
         row.addWidget(self.label('Space','muted'));self.space_box=QComboBox();self.add_choices(self.space_box,[str(n) for n in vehicle_share.SPACES]);self.space_box.setToolTip(tr('The game only uses spaces 0, 1, 2 and 13 and gives them no names; most cars sit in space 0.'));row.addWidget(self.space_box)
         row.addWidget(self.button('Move to space',self.apply_space))
-        row.addWidget(self.button('Copy share code',self.copy_vehicle_code));row.addWidget(self.button('Insert from code…',self.insert_vehicle_code));row.addWidget(self.button('Discover vehicles…',self.discover_vehicles))
-        l.addWidget(self.label('Modifications','section'));self.mod_table=self.table(['Modification','Fitted part','Availability']);self.mod_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);l.addWidget(self.mod_table,1)
-        self.mod_add=self.button('Add missing parts…',self.add_missing_mods,loaded=False);self.mod_add.setEnabled(False);l.addWidget(self.mod_add)
-        b=self.button('Turbo, transmission, nitrous…',self.add_vehicle_upgrades);b.setToolTip(tr('Fit turbo, transmission and nitrous to the selected stored car.'));l.addWidget(b)   # v0.69
+        row.addWidget(self.button('Remove tracker',self.remove_trackers))   # v0.96
+        row.addWidget(self.button('Copy share code',self.copy_vehicle_code));row.addWidget(self.button('Insert from code…',self.insert_vehicle_code));row.addWidget(self.button('Add vehicle by model…',self.insert_vehicle_model));row.addWidget(self.button('Discover vehicles…',self.discover_vehicles))
         self.mod_rows=[];self.vehicle_index=-1
         self.vehicle_rows=[];self.vehicle_table.currentCellChanged.connect(self.vehicle_selected)
         self.vehicle_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.vehicle_table.cellDoubleClicked.connect(self.edit_vehicle_model_cell)
         self.notice(l,'Choose a fitted part in the table to stage a change. Missing parts are available when this save shows a compatible slot on the same model.')
         p,l=self.page('Unlocks & cheats','Cheats, races, arcade games, story activities and garages the game tracks as unlocked. Pick one or more and unlock or lock them.');self.add_page(p)
+        from PyQt6.QtWidgets import QProgressBar
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6);l.addWidget(hero)   # v1.20 unlocks screen
+        self.unlock_big=QLabel('—');self.unlock_big.setObjectName('detailtitle');self.unlock_big.setProperty('size','m');hv.addWidget(self.unlock_big)
+        self.unlock_bar=QProgressBar();self.unlock_bar.setObjectName('bigbar');self.unlock_bar.setTextVisible(False);self.unlock_bar.setFixedHeight(14);hv.addWidget(self.unlock_bar)
         row=QHBoxLayout();l.addLayout(row);self.unlock_filter=QLineEdit();self.unlock_filter.setPlaceholderText(tr('Search, e.g. rhino, racing, garage…'));row.addWidget(self.unlock_filter,1);self.unlock_cat=QComboBox();self.unlock_cat.setVisible(False);row.addWidget(self.unlock_cat)
         self.unlock_chips=ChipBar(lambda k:self.nav_pick(10,k));self.unlock_chips.set_chips([(c,c) for c,_ in unlock_tools.CATEGORIES]);l.addWidget(self.unlock_chips)
-        self.unlock_table=self.table(['Unlock','Category','Status']);self.unlock_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);self.unlock_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);l.addWidget(self.unlock_table,1)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.button('Unlock selected',lambda:self.apply_unlocks(True),True));row.addWidget(self.button('Lock selected',lambda:self.apply_unlocks(False)));row.addWidget(self.button('Unlock everything shown',lambda:self.apply_unlocks(True,shown=True)));row.addStretch();self.unlock_count=self.label('','hint');row.addWidget(self.unlock_count)
+        self.unlock_table=self.table(['Unlock','Category','Status']);self.unlock_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);self.unlock_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,6);left.addWidget(self.unlock_table,1)
+        self.unlock_table.setObjectName('bigrows');self.unlock_table.verticalHeader().setDefaultSectionSize(44);self.unlock_table.setMinimumHeight(460)
+        self.unlock_count=self.label('','hint');left.addWidget(self.unlock_count)
+        up=QFrame();up.setObjectName('detailpanel');self.unlock_panel=up;ul=QVBoxLayout(up);ul.setContentsMargins(22,16,22,18);ul.setSpacing(10);split.addWidget(up,4)
+        self.unlock_sub=self.label('','fieldlabel');ul.addWidget(self.unlock_sub)
+        self.unlock_title=QLabel(tr('Pick one or more on the left'));self.unlock_title.setObjectName('detailtitle');self.unlock_title.setProperty('size','m');self.unlock_title.setWordWrap(True);ul.addWidget(self.unlock_title)
+        self.unlock_state=QLabel('');self.unlock_state.setObjectName('statechip');ul.addWidget(self.unlock_state,0,Qt.AlignmentFlag.AlignLeft);self.unlock_state.hide()
+        row=QHBoxLayout();ul.addLayout(row);self.unlock_do=self.button('Unlock selected',lambda:self.apply_unlocks(True),True);self.unlock_do.setMinimumHeight(44);row.addWidget(self.unlock_do)
+        self.unlock_undo=self.button('Lock selected',lambda:self.apply_unlocks(False));self.unlock_undo.setMinimumHeight(44);row.addWidget(self.unlock_undo)
+        ul.addStretch(1);ul.addWidget(self.label('Everything shown','section'));row=FlowLayout(spacing=8);ul.addLayout(row)
+        row.addWidget(self.button('Unlock everything shown',lambda:self.apply_unlocks(True,shown=True)));row.addWidget(self.button('Unlock activity menus',self.unlock_activity_menus))
+        self.unlock_table.itemSelectionChanged.connect(self.unlock_picked)
         self.unlock_rows=[];self.unlock_filter.textChanged.connect(self.filter_unlocks);self.unlock_cat.currentIndexChanged.connect(self.filter_unlocks)
         self.notice(l,'Unlocking sets the unlocked flag on the entry the save already keeps, the way the game does; nothing is added or moved.')
         p,l=self.page('Collections','Animals, fish, vehicles, weapons and equipment the game counts as discovered.');self.add_page(p)
@@ -553,47 +613,83 @@ class Window(BaseWindow):
         self.coll_rows=[];self.coll_filter.textChanged.connect(self.filter_collections);self.coll_cat.currentIndexChanged.connect(self.filter_collections);self.coll_missing.toggled.connect(self.filter_collections)
         self.notice(l,'Entries come from the game\'s own collection lists; marking one adds it to the save the way the game records a discovery.')
         p,l=self.page('Weapons','Your weapons and their parts. Pick a weapon, then a part, and swap it for another part the game allows on that weapon.');self.add_page(p)
-        split=QSplitter();l.addWidget(split,1);self.weapon_table=self.table(['Character','Weapon','Parts','Changeable','Variants']);h=self.weapon_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch);split.addWidget(self.weapon_table)
-        self.part_table=self.table(['Part','Fitted','Choices']);self.part_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);split.addWidget(self.part_table);split.setSizes([420,520])
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Replace with','muted'));self.part_box=SearchCombo('Search part name or hash…',exact_parts=True);row.addWidget(self.part_box,1);self.part_apply=self.button('Change part',self.apply_part,True);row.addWidget(self.part_apply)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Add weapon','muted'));self.add_weapon_box=SearchCombo('Type a weapon, e.g. pistol, knife…','All types');row.addWidget(self.add_weapon_box.group_box);row.addWidget(self.add_weapon_box,1)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1)   # v1.12 armoury screen: list left, the picked weapon right
+        self.weapon_table=self.table(['Character','Weapon','Parts','Changeable','Variants']);h=self.weapon_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch);split.addWidget(self.weapon_table,4)
+        for c in (2,3,4):self.weapon_table.setColumnHidden(c,True)
+        self.weapon_table.setObjectName('bigrows');self.weapon_table.verticalHeader().setDefaultSectionSize(46);self.weapon_table.setMinimumHeight(560);self.weapon_table.setMinimumWidth(340);self.weapon_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        wp=QFrame();wp.setObjectName('detailpanel');self.weapon_panel=wp;dl=QVBoxLayout(wp);dl.setContentsMargins(24,18,24,20);dl.setSpacing(12);split.addWidget(wp,7)
+        self.weapon_sub=self.label('','fieldlabel');dl.addWidget(self.weapon_sub)
+        self.weapon_title=QLabel(tr('Pick a weapon on the left'));self.weapon_title.setObjectName('detailtitle');self.weapon_title.setWordWrap(True);dl.addWidget(self.weapon_title)
+        dl.addWidget(self.label('Parts','section'))
+        self.part_table=self.table(['Part','Fitted','Choices']);ph=self.part_table.horizontalHeader();ph.setSectionResizeMode(QHeaderView.ResizeMode.Stretch);self.part_table.setObjectName('bigrows');self.part_table.verticalHeader().setDefaultSectionSize(44);self.part_table.setMinimumHeight(300);dl.addWidget(self.part_table,1)
+        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('Replace with','muted'));self.part_box=SearchCombo('Search part name or hash…',exact_parts=True);row.addWidget(self.part_box,1);self.part_apply=self.button('Change part',self.apply_part,True);row.addWidget(self.part_apply)
+        dl.addWidget(self.label('Named variants','section'));self.variant_label=self.label('Pick a weapon to see its named variants','hint');self.variant_label.setWordWrap(True);dl.addWidget(self.variant_label);row=FlowLayout(spacing=8);dl.addLayout(row)
+        self.variant_one=self.button('Unlock variants of this weapon',lambda:self.unlock_variants(False));row.addWidget(self.variant_one);self.variant_all=self.button('Unlock all variants',lambda:self.unlock_variants(True));row.addWidget(self.variant_all);row.addWidget(self.button('Camo && finish…',self.weapon_look))   # v0.99
+        l.addWidget(self.label('Add a weapon','section'));row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Add weapon','muted'));self.add_weapon_box=SearchCombo('Type a weapon, e.g. pistol, knife…','All types');row.addWidget(self.add_weapon_box.group_box);row.addWidget(self.add_weapon_box,1)
         self.add_weapon_who=QComboBox();self.add_choices(self.add_weapon_who,['Both characters','Lucia','Jason']);row.addWidget(self.add_weapon_who);self.add_weapon_button=self.button('Add weapon',lambda:self.add_weapons(False),True);row.addWidget(self.add_weapon_button);self.add_all_button=self.button('Add all missing',lambda:self.add_weapons(True));row.addWidget(self.add_all_button)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Variants','muted'));self.variant_label=self.label('Pick a weapon to see its named variants','hint');self.variant_label.setWordWrap(True);row.addWidget(self.variant_label,1)
-        self.variant_one=self.button('Unlock variants of this weapon',lambda:self.unlock_variants(False));row.addWidget(self.variant_one);self.variant_all=self.button('Unlock all variants',lambda:self.unlock_variants(True));row.addWidget(self.variant_all)
         self.add_weapon_rows=[];self.variant_rows={}
         self.weapon_rows=[];self.part_options=[];self.weapon_index=-1;self.weapon_table.currentCellChanged.connect(self.weapon_selected);self.part_table.currentCellChanged.connect(self.part_selected)
         self.notice(l,'Choices come from the game weapon data: only parts listed for this weapon (finishes and wood tones fit every weapon) that have an in-game name. Part types are inferred from the part names. Parts you have not unlocked may be ignored or reset by the game. Adding a weapon builds it the way the game builds a newly bought one (default parts, no ammunition); buying gives both characters a copy, so both is the default.')
         p,l=self.page('Pocket & tools','Things your characters carry: drugs, snacks, jewellery, cards and data in the pocket; lockpicks, jammers, lures and other tools; food and drink in the safehouse storage. Double-click a Lucia or Jason quantity to set it, or use Give to update selected items.');self.add_page(p)
         row=QHBoxLayout();l.addLayout(row);self.item_filter=QLineEdit();self.item_filter.setPlaceholderText(tr('Search, e.g. lockpick, cigar, necklace…'));row.addWidget(self.item_filter,1);self.item_kind=QComboBox();self.add_choices(self.item_kind,['Pocket','Tools','Safehouse storage']);row.addWidget(self.item_kind)
         self.item_group=None;self.item_chips=ChipBar(self.pick_item_group);l.addWidget(self.item_chips)
-        self.item_table=self.table(['Item','Lucia','Jason','Stack limit']);h=self.item_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.item_table,1);self.item_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.item_table=self.table(['Item','Lucia','Jason','Stack limit']);h=self.item_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(self.item_table,6);self.item_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.item_table.setObjectName('bigrows');self.item_table.verticalHeader().setDefaultSectionSize(44);self.item_table.setMinimumHeight(520)   # v1.13 pocket screen
+        ip=QFrame();ip.setObjectName('detailpanel');self.item_panel=ip;il=QVBoxLayout(ip);il.setContentsMargins(22,16,22,18);il.setSpacing(10);split.addWidget(ip,4)
+        self.item_sub=self.label('','fieldlabel');il.addWidget(self.item_sub)
+        self.item_title=QLabel(tr('Pick an item on the left'));self.item_title.setObjectName('detailtitle');self.item_title.setProperty('size','m');self.item_title.setWordWrap(True);il.addWidget(self.item_title)
+        counts=QHBoxLayout();counts.setSpacing(12);il.addLayout(counts);self.item_counts={}
+        for who in ('Lucia','Jason'):
+            box=QFrame();box.setObjectName('countbox');bl=QVBoxLayout(box);bl.setContentsMargins(14,8,14,10);bl.setSpacing(0);bl.addWidget(self.label(who.upper(),'fieldlabel'))
+            n=QLabel('—');n.setObjectName('bignumber');bl.addWidget(n);self.item_counts[who]=n;counts.addWidget(box,1)
+        il.addWidget(self.label('Give','section'))
         self.item_table.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked |
                                         QAbstractItemView.EditTrigger.EditKeyPressed)
         self.item_table.itemChanged.connect(self.edit_item_quantity)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Amount','muted'));self.item_amount=QLineEdit();self.item_amount.setPlaceholderText(tr('Pick an item first'));row.addWidget(self.item_amount,1);self.item_who=QComboBox();self.add_choices(self.item_who,['Both characters','Lucia','Jason']);row.addWidget(self.item_who)
-        self.item_give=self.button('Give',self.give_item,True);row.addWidget(self.item_give);self.item_max=self.button('Give max of everything shown',lambda:self.give_item(True));row.addWidget(self.item_max)
+        row=QHBoxLayout();il.addLayout(row);row.addWidget(self.label('Amount','muted'));self.item_amount=QLineEdit();self.item_amount.setPlaceholderText(tr('Pick an item first'));row.addWidget(self.item_amount,1);self.item_who=QComboBox();self.add_choices(self.item_who,['Both characters','Lucia','Jason']);row=QHBoxLayout();il.addLayout(row);row.addWidget(self.label('To','muted'));row.addWidget(self.item_who,1)
+        self.item_give=self.button('Give',self.give_item,True);row=QHBoxLayout();il.addLayout(row);row.addWidget(self.item_give);self.item_give.setMinimumHeight(44);il.addStretch(1)
+        il.addWidget(self.label('Everything in the list','section'));self.item_max=self.button('Give max of everything shown',lambda:self.give_item(True));il.addWidget(self.item_max)
         self.item_rows=[];self.item_filter.textChanged.connect(self.filter_items);self.item_kind.currentIndexChanged.connect(self.refresh_items);self.item_table.currentCellChanged.connect(self.item_selected)
         self.notice(l,'Items and stack limits come from the game item definitions. A character who already carries an item gets the new amount; otherwise the item is added the way the game adds it (one record in the pocket or tool slot). Story items you have not reached may confuse missions.')
         p,l=self.page('Player model','Who you load in as. The save stores a ped personality here (Lucia and Jason are two of the 297 in the game data); everything else is a test of whether the game accepts another personality in the player slot.');self.add_page(p)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Now','muted'));self.model_now=self.label('—','metric');row.addWidget(self.model_now);row.addStretch()
-        row.addWidget(self.button('Play as Lucia',lambda:self.apply_model(char_tools.CHARACTERS['Lucia'])));row.addWidget(self.button('Play as Jason',lambda:self.apply_model(char_tools.CHARACTERS['Jason'])))
+        hero=QFrame();hero.setObjectName('detailpanel');hl2=QHBoxLayout(hero);hl2.setContentsMargins(22,14,22,14);hl2.setSpacing(16);l.addWidget(hero)   # v1.15 player model screen
+        nv=QVBoxLayout();nv.setSpacing(0);hl2.addLayout(nv,1);nv.addWidget(self.label('NOW PLAYING AS','fieldlabel'));self.model_now=QLabel('—');self.model_now.setObjectName('detailtitle');self.model_now.setProperty('size','m');nv.addWidget(self.model_now)
+        for who in ('Lucia','Jason'):
+            b=self.button('Play as '+who,lambda _w=who:self.apply_model(char_tools.CHARACTERS[_w]));b.setObjectName('tile');b.setMinimumHeight(48);hl2.addWidget(b)
         row=QHBoxLayout();l.addLayout(row);self.model_filter=QLineEdit();self.model_filter.setPlaceholderText(tr('Search, e.g. gang, cop, military, hippy, shark…'));row.addWidget(self.model_filter,1)
         self.model_group=None;self.model_chips=ChipBar(self.pick_model_group);l.addWidget(self.model_chips)
-        self.model_table=self.table(['Personality','Group','Id']);h=self.model_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.model_table,1)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Model name or hex ID','muted'));self.model_hex=QLineEdit();self.model_hex.setPlaceholderText(tr('e.g. A122F760 (standard_ped)'));row.addWidget(self.model_hex,1)
-        self.model_apply=self.button('Use this personality (test)',lambda:self.apply_model(None),True);row.addWidget(self.model_apply)
-        row=FlowLayout(spacing=8);l.addLayout(row)
+        self.model_table=self.table(['Personality','Group','Id']);h=self.model_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(self.model_table,6)
+        self.model_table.setColumnHidden(2,True);self.id_columns=[(t,c) for t,c in getattr(self,'id_columns',[]) if t is not self.model_table];self.model_table.setObjectName('bigrows');self.model_table.verticalHeader().setDefaultSectionSize(44);self.model_table.setMinimumHeight(480)
+        mp=QFrame();mp.setObjectName('detailpanel');self.model_panel=mp;dl=QVBoxLayout(mp);dl.setContentsMargins(22,16,22,18);dl.setSpacing(10);split.addWidget(mp,4)
+        self.model_sub=self.label('','fieldlabel');dl.addWidget(self.model_sub)
+        self.model_title=QLabel(tr('Pick a personality on the left'));self.model_title.setObjectName('detailtitle');self.model_title.setProperty('size','m');self.model_title.setWordWrap(True);dl.addWidget(self.model_title)
+        self.model_risk=QLabel(tr('TEST: THE GAME MAY RESET IT OR REFUSE THE SAVE'));self.model_risk.setObjectName('statechip');dl.addWidget(self.model_risk,0,Qt.AlignmentFlag.AlignLeft);self.model_risk.hide()
+        dl.addStretch(1);dl.addWidget(self.label('Or type a model name or ID','section'))
+        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('Model name or hex ID','muted'));self.model_hex=QLineEdit();self.model_hex.setPlaceholderText(tr('e.g. A122F760 (standard_ped)'));row.addWidget(self.model_hex,1)
+        self.model_apply=self.button('Use this personality (test)',lambda:self.apply_model(None),True);self.model_apply.setMinimumHeight(44);dl.addWidget(self.model_apply)
+        l.addWidget(self.label('Browse every personality','section'));row=FlowLayout(spacing=8);l.addLayout(row)
         self.model_picker=SearchCombo('Browse personalities or type a name…','All personalities',exact_parts=True)
         row.addWidget(self.model_picker.group_box);row.addWidget(self.model_picker)
         row.addWidget(self.button('Use picker selection',self.apply_picked_model))
-        self.model_rows=[];self.model_filter.textChanged.connect(self.filter_models)
+        self.model_rows=[];self.model_filter.textChanged.connect(self.filter_models);self.model_table.currentCellChanged.connect(self.model_selected)
         self.notice(l,'Another model may be reset to Jason or Lucia, behave strangely, or stop this save from loading.')
         p,l=self.page('Collectibles','Photo ops, shipwreck and dive-spot treasure, trading cards and other discoveries: what you have found, when, and what is left.');self.add_page(p)
         self.coll2_summary=self.label('Open a save to see your collectibles.','muted');self.coll2_summary.setWordWrap(True);l.addWidget(self.coll2_summary)
         row=QHBoxLayout();l.addLayout(row);self.coll2_filter=QLineEdit();self.coll2_filter.setPlaceholderText(tr('Search, e.g. photo, shipwreck, ratface…'));row.addWidget(self.coll2_filter,1);self.coll2_missing=QCheckBox(mnemonic('Only missing'));row.addWidget(self.coll2_missing)
         self.coll2_cat=None;self.coll2_chips=ChipBar(self.pick_coll2_cat);l.addWidget(self.coll2_chips)
-        self.coll2_table=self.table(['Collectible','Category','Found (UTC)','Location']);h=self.coll2_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.coll2_table,1)
-        row=QHBoxLayout();l.addLayout(row);self.coll2_go=self.button('Go there (sets your position)',self.go_to_collectible,True);row.addWidget(self.coll2_go);row.addStretch();self.coll2_count=self.label('','hint');row.addWidget(self.coll2_count)
+        self.coll2_table=self.table(['Collectible','Category','Found (UTC)','Location']);h=self.coll2_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,6);left.addWidget(self.coll2_table,1)   # v1.14 collectibles screen
+        self.coll2_table.setColumnHidden(3,True);self.coll2_table.setObjectName('bigrows');self.coll2_table.verticalHeader().setDefaultSectionSize(44);self.coll2_table.setMinimumHeight(520)
+        self.coll2_count=self.label('','hint');left.addWidget(self.coll2_count)
+        cp=QFrame();cp.setObjectName('detailpanel');self.coll2_panel=cp;cl=QVBoxLayout(cp);cl.setContentsMargins(22,16,22,18);cl.setSpacing(10);split.addWidget(cp,4)
+        self.coll2_sub=self.label('','fieldlabel');cl.addWidget(self.coll2_sub)
+        self.coll2_title=QLabel(tr('Pick a collectible on the left'));self.coll2_title.setObjectName('detailtitle');self.coll2_title.setProperty('size','m');self.coll2_title.setWordWrap(True);cl.addWidget(self.coll2_title)
+        self.coll2_state=QLabel('');self.coll2_state.setObjectName('statechip');cl.addWidget(self.coll2_state,0,Qt.AlignmentFlag.AlignLeft)
+        self.coll2_facts={}
+        for cap in ('Found (UTC)','Location'):
+            cl.addWidget(self.label(cap,'fieldlabel'));v=QLabel('—');v.setObjectName('detailvalue');v.setWordWrap(True);v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse);cl.addWidget(v);self.coll2_facts[cap]=v
+        cl.addStretch(1);self.coll2_go=self.button('Go there (sets your position)',self.go_to_collectible,True);self.coll2_go.setMinimumHeight(44);cl.addWidget(self.coll2_go)
         self.coll2_rows=[];self.coll2_filter.textChanged.connect(self.filter_coll2);self.coll2_missing.toggled.connect(self.filter_coll2);self.coll2_table.currentCellChanged.connect(self.coll2_selected)
         row=FlowLayout(spacing=8);l.addLayout(row)
         row.addWidget(self.button('Mark selected found…',lambda:self.mark_collectibles(False)))
@@ -690,19 +786,23 @@ class Window(BaseWindow):
         top.addWidget(self.wd_chars);self.of_summary=self.label('Open a save to see your outfits.','muted');top.addWidget(self.of_summary,1)
         now=QFrame();now.setObjectName('card');nl=QVBoxLayout(now);nl.setContentsMargins(14,10,14,10);nl.setSpacing(4);l.addWidget(now)
         nl.addWidget(self.label('Wearing now','section'))
-        self.wd_now=self.label('','');self.wd_now.setWordWrap(True);nl.addWidget(self.wd_now)
+        self.wd_now=self.label('','');self.wd_now.setObjectName('detailvalue');self.wd_now.setWordWrap(True);nl.addWidget(self.wd_now)   # v1.11 larger
         self.wd_extra=self.label('','muted');self.wd_extra.setWordWrap(True);nl.addWidget(self.wd_extra)
         split=QSplitter();l.addWidget(split,1)
         self.of_table=self.table(['#','Outfit','Items']);outfit_header=self.of_table.horizontalHeader()
         for col in (0,2):outfit_header.setSectionResizeMode(col,QHeaderView.ResizeMode.ResizeToContents)
         outfit_header.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch);outfit_header.setStretchLastSection(False);split.addWidget(self.of_table)
-        mid=QWidget();ml=QVBoxLayout(mid);ml.setContentsMargins(0,0,0,0);ml.setSpacing(6)
-        self.wd_title=self.label('Pick an outfit','section');ml.addWidget(self.wd_title)
+        self.of_table.setObjectName('bigrows');self.of_table.verticalHeader().setDefaultSectionSize(44);self.of_table.setMinimumHeight(520)   # v1.11 wardrobe screen
+        mid=QFrame();mid.setObjectName('detailpanel');self.wd_panel=mid;ml=QVBoxLayout(mid);ml.setContentsMargins(20,14,20,16);ml.setSpacing(10)
+        self.wd_sub=self.label('','fieldlabel');ml.addWidget(self.wd_sub)
+        self.wd_title=QLabel(tr('Pick an outfit'));self.wd_title.setObjectName('detailtitle');self.wd_title.setProperty('size','m');self.wd_title.setWordWrap(True);ml.addWidget(self.wd_title)
+        self.wd_actions=FlowLayout(spacing=8);ml.addLayout(self.wd_actions)
+        ml.addWidget(self.label('Clothing in this outfit','section'))
         self.of_pieces=self.table(['Clothing','Slot','']);piece_header=self.of_pieces.horizontalHeader()
         piece_header.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);piece_header.setStretchLastSection(False)
         for col in (1,2):piece_header.setSectionResizeMode(col,QHeaderView.ResizeMode.ResizeToContents)
         self.of_pieces.setWordWrap(True);self.of_pieces.setTextElideMode(Qt.TextElideMode.ElideNone)
-        self.of_pieces.verticalHeader().setDefaultSectionSize(40);self.of_pieces.setWordWrap(False)
+        self.of_pieces.verticalHeader().setDefaultSectionSize(52);self.of_pieces.setWordWrap(False);self.of_pieces.setObjectName('bigrows')
         self.of_pieces.cellDoubleClicked.connect(self.edit_outfit_piece_cell);ml.addWidget(self.of_pieces,1)
         self.of_empty_hint=self.label('','muted');ml.addWidget(self.of_empty_hint);self.of_empty_hint.hide()
         split.addWidget(mid)
@@ -710,14 +810,14 @@ class Window(BaseWindow):
         sl.addWidget(self.label('Quick equip','section'))
         self.wd_search=QLineEdit();self.wd_search.setPlaceholderText(tr('Search clothing: jeans, sneakers, red cap…'));self.wd_search.setClearButtonEnabled(True);sl.addWidget(self.wd_search)
         self.wd_unnamed=QCheckBox(mnemonic('Include unnamed records (type a hex ID)'));sl.addWidget(self.wd_unnamed)
-        self.wd_results=QListWidget();self.wd_results.setUniformItemSizes(True);self.wd_results.setSpacing(1);sl.addWidget(self.wd_results,1)
+        self.wd_results=QListWidget();self.wd_results.setUniformItemSizes(True);self.wd_results.setSpacing(1);self.wd_results.setObjectName('bigrows');sl.addWidget(self.wd_results,1)
         self.wd_count=self.label('','muted');sl.addWidget(self.wd_count)
         eq=QHBoxLayout();sl.addLayout(eq);eq.addWidget(self.button('Equip ▸',self.of_add,True));eq.addWidget(self.button('Replace selected',self.of_replace));eq.addStretch()
-        split.addWidget(side);split.setStretchFactor(0,2);split.setStretchFactor(1,4);split.setStretchFactor(2,3);split.setSizes([400,480,350])
-        row=FlowLayout(spacing=8);l.addLayout(row)
+        split.addWidget(side);split.setStretchFactor(0,2);split.setStretchFactor(1,5);split.setStretchFactor(2,3);split.setSizes([330,620,330]);split.setHandleWidth(14)
+        row=self.wd_actions   # v1.11: the outfit's actions sit under its name
         for txt,f,pr in (('Wear this outfit',self.wd_wear,True),('Rename…',self.wd_rename,False),('Save outfit…',self.of_save_preset,False),('Load outfit…',self.of_load_preset,False),('Swap with…',self.wd_swap,False),('Copy over…',self.of_copy,False)):row.addWidget(self.button(txt,f,pr))
-        more=self.button('More',lambda:None);menu=QMenu(more);more.setMenu(menu)
-        for txt,f in (('Edit equipped clothing…',self.of_edit_equipped),('Import wardrobe from another slot…',self.of_import_wardrobe),('Unlock all clothing…',self.of_unlock_clothing),('Wear the vest',self.of_wear_vest),('Copy saved outfits from another slot…',self.of_copy_outfits),('Copy outfit code',self.copy_outfit_code),('Paste a code…',self.paste_code),('Import clothing labels…',self.of_import_labels),('Load a game outfit kit…',self.of_load_kit),('Outfit names file…',self.wd_names_file)):
+        more=self.button('More',lambda:None);more.setObjectName('tile');more.setMinimumHeight(44);more.setMinimumWidth(110);menu=QMenu(more);more.setMenu(menu)
+        for txt,f in (('Edit equipped clothing…',self.of_edit_equipped),('Import wardrobe from another slot…',self.of_import_wardrobe),('Unlock all clothing…',self.of_unlock_clothing),('Wear the vest',self.of_wear_vest),('Take off items worn outside the outfit…',self.of_take_off_extras),("Lucia's story hair…",self.of_story_hair),('Copy saved outfits from another slot…',self.of_copy_outfits),('Copy outfit code',self.copy_outfit_code),('Paste a code…',self.paste_code),('Import clothing labels…',self.of_import_labels),('Load a game outfit kit…',self.of_load_kit),('Outfit names file…',self.wd_names_file)):
             a=menu.addAction(tr(txt));a.triggered.connect(f)
         row.addWidget(more)
         self.of_rows=[];self.of_labels={};self.wd_info={};self.wd_names=None
@@ -749,6 +849,9 @@ class Window(BaseWindow):
             'Unlock radio', 'Unlock the hidden radio station (The Vault Radio) and every track the game has been seen to unlock?', unlock_radio)))
         row.addWidget(self.button('Shooting ranges…',self.shooting_range_dialog))
         row.addWidget(self.button('Repair Jason’s house…',self.house_repairs))   # v0.68
+        row.addWidget(self.button('Stunts…',self.stunts_dialog))   # v0.78
+        row.addWidget(self.button('Robberies…',self.robberies_dialog))   # v0.80
+        row.addWidget(self.button("Win Hit 'n' Run VC",self.win_vc_races))   # v0.93
 
         self.completion_rows=[]
         self.enable_cell_edits(self.completion_table,self.apply_completion_edit)
@@ -783,14 +886,29 @@ class Window(BaseWindow):
         # v0.71: Missions (page 24) — mission_editor.py
         p,l=self.page('Missions','Story missions and optional tasks in chapter order. Mark done or reset writes the tracker, completion record and progress the way the game does. Story-flow unlocks (what each mission opens up) are on their own tab.');self.add_page(p)
         from PyQt6.QtWidgets import QTabWidget
-        self.mis_status=self.label('Open a save to see its missions.','muted');self.mis_status.setWordWrap(True);l.addWidget(self.mis_status)
+        from PyQt6.QtWidgets import QProgressBar
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6);l.addWidget(hero)   # v1.16 missions screen
+        self.mis_big=QLabel('—');self.mis_big.setObjectName('detailtitle');self.mis_big.setProperty('size','m');hv.addWidget(self.mis_big)
+        self.mis_bar=QProgressBar();self.mis_bar.setObjectName('bigbar');self.mis_bar.setTextVisible(False);self.mis_bar.setFixedHeight(14);hv.addWidget(self.mis_bar)
+        self.mis_status=self.label('Open a save to see its missions.','muted');self.mis_status.setWordWrap(True);hv.addWidget(self.mis_status)
         top=FlowLayout(spacing=8);l.addLayout(top)
         top.addWidget(self.button('Import from another save…',self.mission_import))   # v0.73
+        top.addWidget(self.button("Fix: Raul won't call Lucia",self.fix_raul_call))   # v0.95
         self.mis_tabs=QTabWidget();l.addWidget(self.mis_tabs,1)
         w1=QWidget();l1=QVBoxLayout(w1);self.mis_tabs.addTab(w1,tr('Missions'))
-        self.mis_table=self.table(['Ch.','#','Mission','Type','Status','Bits']);l1.addWidget(self.mis_table,1)
-        row=FlowLayout(spacing=8);l1.addLayout(row)
-        row.addWidget(self.button('Mark done',lambda:self.mission_set('done')));row.addWidget(self.button('Reset mission',lambda:self.mission_set('active')))
+        self.mis_table=self.table(['Ch.','#','Mission','Type','Status','Bits'])
+        split=QHBoxLayout();split.setSpacing(20);l1.addLayout(split,1);split.addWidget(self.mis_table,6)
+        for c in (1,3,5):self.mis_table.setColumnHidden(c,True)
+        self.id_columns=[(t,c) for t,c in getattr(self,'id_columns',[]) if t is not self.mis_table]
+        self.mis_table.setObjectName('bigrows');self.mis_table.verticalHeader().setDefaultSectionSize(44);self.mis_table.setMinimumHeight(460);self.mis_table.currentCellChanged.connect(self.mission_selected)
+        mp=QFrame();mp.setObjectName('detailpanel');self.mis_panel=mp;ml2=QVBoxLayout(mp);ml2.setContentsMargins(22,16,22,18);ml2.setSpacing(10);split.addWidget(mp,4)
+        self.mis_sub=self.label('','fieldlabel');ml2.addWidget(self.mis_sub)
+        self.mis_title=QLabel(tr('Pick a mission on the left'));self.mis_title.setObjectName('detailtitle');self.mis_title.setProperty('size','m');self.mis_title.setWordWrap(True);ml2.addWidget(self.mis_title)
+        self.mis_state=QLabel('');self.mis_state.setObjectName('statechip');ml2.addWidget(self.mis_state,0,Qt.AlignmentFlag.AlignLeft);self.mis_state.hide()
+        row=QHBoxLayout();ml2.addLayout(row);self.mis_done_btn=self.button('Mark done',lambda:self.mission_set('done'),True);self.mis_done_btn.setMinimumHeight(44);row.addWidget(self.mis_done_btn)
+        self.mis_reset_btn=self.button('Reset mission',lambda:self.mission_set('active'));self.mis_reset_btn.setMinimumHeight(44);row.addWidget(self.mis_reset_btn)
+        ml2.addStretch(1);ml2.addWidget(self.label('Whole chapters','section'))
+        row=FlowLayout(spacing=8);ml2.addLayout(row)
         row.addWidget(self.button('Mark chapter done…',self.mission_chapter_done));row.addWidget(self.button('Reset from chapter…',self.mission_reset_from))   # v0.72
         w2=QWidget();l2=QVBoxLayout(w2);self.mis_tabs.addTab(w2,tr('Story-flow unlocks'))   # v0.73: own sub-tab
         l2.addWidget(self.label('Switches the story sets as missions open up later content (0 = not yet; 2, 6, 15 = the values the game writes).','hint'))
@@ -799,16 +917,31 @@ class Window(BaseWindow):
         for v in (0,2,6,15):self.flow_pick.addItem(str(v),v)
         frow.addWidget(self.flow_pick);frow.addWidget(self.button('Set value',self.flow_set));frow.addStretch(1)
         self.mis_rows=[];self.flow_rows=[]
+    def mission_selected(self,i,*_):
+        '''v1.16: the picked mission's panel.'''
+        ok=type(i) is int and 0<=i<len(self.mis_rows);m=self.mis_rows[i] if ok else None
+        self.mis_title.setText(m['name'] if ok else tr('Pick a mission on the left'))
+        self.mis_sub.setText(f"CHAPTER {m['chapter']}   ·   {'OPTIONAL' if m['kind']=='optional' else 'STORY'}"+('' if m['order']=='O' else f"   ·   #{m['order']}") if ok else '')
+        done=ok and m['status']=='done';self.mis_state.setVisible(ok);self.mis_state.setText(tr('DONE') if done else str(m['status']).upper() if ok else '')
+        self.mis_state.setProperty('found',done);self.mis_state.style().unpolish(self.mis_state);self.mis_state.style().polish(self.mis_state)
+        self.mis_done_btn.setEnabled(ok and not done);self.mis_reset_btn.setEnabled(ok and done)
     def refresh_missions(self):
         import mission_editor as me
+        keep=None
+        i=self.mis_table.currentRow()
+        if type(i) is int and 0<=i<len(self.mis_rows):keep=self.mis_rows[i]['id']
         self.mis_rows=[];self.flow_rows=[]
-        if not self.saves:self.fill(self.mis_table,[]);self.fill(self.flow_table,[]);return
+        if not self.saves:self.fill(self.mis_table,[]);self.fill(self.flow_table,[]);self.mission_selected(-1);self.mis_big.setText('—');self.mis_bar.setValue(0);return
         try:self.mis_rows=me.missions(self.current());self.flow_rows=me.flow_unlocks(self.current())
         except Exception as e:self.mis_status.setText(str(e));self.fill(self.mis_table,[]);return
         done=sum(m['status']=='done' for m in self.mis_rows)
         self.mis_status.setText(f"{done} of {len(self.mis_rows)} listed missions done. Titles come from the game's mission list; {len(self.mis_rows)} of about 135 are matched so far.")
         self.fill(self.mis_table,[(str(m['chapter']),'' if m['order']=='O' else m['order'],m['name'],'Optional' if m['kind']=='optional' else 'Story',m['status'].capitalize(),'' if m['bits'] is None else f"0x{m['bits']:X}") for m in self.mis_rows])
         self.mis_table.setColumnWidth(2,260)
+        self.mis_big.setText(f'{done} / {len(self.mis_rows)} MISSIONS DONE');self.mis_bar.setRange(0,max(1,len(self.mis_rows)));self.mis_bar.setValue(done)   # v1.16
+        j=next((k for k,m in enumerate(self.mis_rows) if m['id']==keep),-1) if keep is not None else -1
+        if j>=0:self.mis_table.selectRow(j)
+        self.mission_selected(self.mis_table.currentRow())
         self.fill(self.flow_table,[(n.replace('unlock_flow_',''),str(v)) for _,n,v in self.flow_rows]);self.flow_table.setColumnWidth(0,380)
     def mission_set(self,status,row=None):
         import mission_editor as me
@@ -891,23 +1024,119 @@ class Window(BaseWindow):
         sub={'pocket':'Pocket','tool':'Tools','storage':'Safehouse storage'}.get(self.nav_sub,self.nav_sub) if self.nav_sub else ''
         from html import escape   # v0.77: section small, page name as the title
         parts=[f'<span style="font-size:11px;letter-spacing:2px">{escape(tr(sec).upper())}</span>' if sec else '']
-        parts+=[f'<span style="font-size:19px;font-weight:700;letter-spacing:0px">{escape(tr(x))}</span>' for x in (name,sub) if x]
+        st=themes.CURRENT.get('style','pause');fam=themes.CURRENT.get('head','Impact')   # v1.08: the page title follows the style family
+        big=(f"font-family:'{fam}';font-size:{34 if st=='poster' else 26}px;font-style:{'italic' if st=='pause' else 'normal'};font-weight:{400 if fam=='Impact' else 800};letter-spacing:1px;text-transform:uppercase" if menu_shell.active() else 'font-size:19px;font-weight:700;letter-spacing:0px')
+        parts+=[f'<span style="{big}">{escape(tr(x))}</span>' for x in (name,sub) if x]
         self.crumb.setText('&nbsp;&nbsp;&nbsp;'.join(p for p in parts if p))
+        if sec and menu_shell.active() and self.menu_tabs.current!=sec:self.menu_tabs.select(sec);self.apply_menu_layout()
+        self.update_menu_info()
+    def pad_button(self,b):
+        '''v1.02: a controller button (gamepad.py); the prompts switch to the pad's icons on first use.'''
+        if self.input_kind!=self.gamepad.kind:self.set_input_kind(self.gamepad.kind)
+        try:pad_nav.handle(self,b)
+        except Exception as e:self.statusBar().showMessage(f'Controller: {e}')
+    def pad_device(self,kind,name):
+        if kind=='keyboard':self.statusBar().showMessage('Controller disconnected');self.set_input_kind('keyboard');return
+        self.statusBar().showMessage(f'Using {name}: shoulder buttons change section, D-pad moves, bottom button selects, right button goes back')
+        self.input_kind=None;self.set_input_kind(kind)
+    def set_input_kind(self,kind):
+        if kind!='keyboard' and kind!=self.gamepad.kind:return
+        if kind==self.input_kind and kind=='keyboard':return
+        self.input_kind=kind;self.menu_prompts.set_kind(kind,self.gamepad.name if kind!='keyboard' else '')
+        menu_shell.tab_glyphs(self.menu_tabs,kind)
+    def pad_page(self,d,across=False):
+        '''v1.02: previous / next page in the list (the current tab's pages; every visible page when across).'''
+        order=[]
+        for t,sec in self.nav_tree.sections.items():
+            if t=='Advanced' and not self.adv_toggle.isChecked():continue
+            if across or not menu_shell.active() or t==self.menu_tabs.current:order+=[it.page for it in sec.items]
+        if not order:return
+        i=self.nav.currentRow();j=order.index(i) if i in order else -1
+        self.nav_pick(order[(j+d)%len(order)],None)
+    def menu_tab(self,title):
+        '''v1.01: a section tab (or Q / E): show that section's pages and open its first one.'''
+        sec=self.nav_tree.sections.get(title)
+        if not sec or not sec.items:return
+        self.menu_tabs.select(title);self.apply_menu_layout()
+        if self.nav.currentRow() not in [it.page for it in sec.items]:self.nav_pick(sec.items[0].page,None)
+    def apply_menu_layout(self):
+        '''v1.01: switch between the Vice Menu shell (tabs + one section in the list) and the classic sidebar.'''
+        if not hasattr(self,'menu_tabs') or not hasattr(self,'adv_toggle'):return
+        on=menu_shell.active();adv=self.adv_toggle.isChecked()
+        for w in (self.menu_header,self.menu_tabs,self.menu_prompts):w.setVisible(on)
+        self.brand.setVisible(not on);self.rail.setFixedWidth(300 if on else 252)
+        for q in self.menu_keys[2:]:q.setEnabled(on)   # Q / E only in the menu look
+        if 'Advanced' in self.menu_tabs.buttons:self.menu_tabs.buttons['Advanced'].setVisible(adv)
+        if on and (self.menu_tabs.current not in self.nav_tree.sections or (self.menu_tabs.current=='Advanced' and not adv)):
+            i=self.nav.currentRow();self.menu_tabs.select(next((t for t,sc in self.nav_tree.sections.items() if i in [it.page for it in sc.items]),'Save'))
+        for t,sec in self.nav_tree.sections.items():
+            sec.header.setVisible(not on)
+            if on:
+                sec.setVisible(t==self.menu_tabs.current)
+                if not sec.expanded:sec.set_expanded(True)
+            else:sec.setVisible(adv or t!='Advanced')
+        if getattr(self,'focus_mode',False):
+            for w in (self.menu_header,self.menu_tabs,self.menu_prompts,self.rail):w.hide()
+        else:self.rail.show()
+        self.update_menu_info()
+    def set_focus_mode(self,on):
+        '''v1.09: hide everything but the page (title bar, tabs, page list, toolbar, prompts). F11 / View or Share button.'''
+        on=bool(on);self.focus_mode=on
+        for i in range(self._toolbar.count()):
+            w=self._toolbar.itemAt(i).widget()
+            if w is None:continue
+            if on:self._focus_saved[w]=w.isVisible();w.hide()
+            elif self._focus_saved.get(w,True):w.show()
+        if not on:self._focus_saved.clear()
+        self.focus_exit.setVisible(on)
+        self.apply_menu_layout()
+        self.statusBar().showMessage('Focus mode: only the page. F11, the View / Share button or "Show menus" brings everything back.' if on else 'Menus shown.')
+    def update_menu_info(self):
+        if not hasattr(self,'menu_header') or not self.menu_header.isVisible():return
+        if not self.saves:self.menu_header.set_info('No save open','DROP A SAVE ZIP HERE OR PRESS CTRL O');return
+        who=''
+        try:who=char_tools.active(self.current()) or ''
+        except Exception:pass
+        changes=len(self.current().edits)
+        self.menu_header.set_info(QComboBox.itemText(self.slots,self.slots.currentIndex()) or self.slots.currentText(),'   ·   '.join(x for x in ((f'PLAYING AS {who.upper()}' if who else ''),(f'{changes} BLOCK(S) EDITED' if changes else 'NO EDITS')) if x))
+    def make_theme_page(self):
+        '''v1.05: Themes page: a card per theme (D-pad to move, Cross / A or a click applies), plus the look options.'''
+        assert len(self.pages)==25,'Themes must be page 25'
+        p,l=self.page('Themes','Pick a look. It applies straight away and is remembered next time. Move with the D-pad, press Cross / A (or click) to use one.')
+        cl=self.card(l,'Options (these change every theme)')
+        self.theme_accent_box=QCheckBox(tr('Recolour to match who you play as: Lucia pink, Jason blue (Pink menu look and the five original classic looks only)'))
+        self.theme_turn_box=QCheckBox(tr('3D page turns when you change page'))
+        for box,act in ((self.theme_accent_box,self.accent_action),(self.theme_turn_box,self.turn_action)):
+            box.setChecked(act.isChecked());box.toggled.connect(act.setChecked);act.toggled.connect(lambda on,b=box:b.isChecked()!=on and b.setChecked(on));cl.addWidget(box)
+        row=QHBoxLayout();cl.addLayout(row);row.addWidget(self.label('Text size','muted'));self.text_size_box=QComboBox();self.add_choices(self.text_size_box,list(themes.TEXT_SIZES))   # v1.09
+        self.text_size_box.setCurrentText(self.settings.value('text_size','Large'));self.text_size_box.currentTextChanged.connect(lambda t:(self.settings.setValue('text_size',t),self.apply_theme()));row.addWidget(self.text_size_box);row.addStretch(1)
+        fm=self.button('Focus mode: only the page (F11)',lambda:self.set_focus_mode(True));cl.addWidget(fm)
+        self.theme_cards={}
+        for group,desc,names in themes.groups():   # v1.06: grouped
+            title=f'{group}  ·  {desc}'
+            cl=self.card(l,title);grid=QGridLayout();grid.setSpacing(16);grid.setAlignment(Qt.AlignmentFlag.AlignLeft);cl.addLayout(grid)
+            for i,n in enumerate(names):
+                c=menu_shell.ThemeCard(n);c.clicked.connect(lambda _=False,n=n:self.set_theme(n));grid.addWidget(c,i//3,i%3);self.theme_cards[n]=c
+        l.addStretch(1);self.add_page(p)
     def set_theme(self,name):
         self.settings.setValue('theme',name);self.apply_theme()
     def apply_theme(self):
         '''Apply the chosen theme (and the character accent if enabled); cheap when nothing changed.'''
-        name=self.settings.value('theme','Leonida Dusk')
-        if name not in themes.THEMES:name='Leonida Dusk'
+        if self.settings.value('menu_look_v1') is None:self.settings.setValue('menu_look_v1',True);self.settings.setValue('theme',menu_shell.MENU_THEME)   # v1.01: once
+        name=self.settings.value('theme',menu_shell.MENU_THEME)
+        if name not in themes.THEMES:name=menu_shell.MENU_THEME
         accent=None
         if self.accent_action.isChecked() and self.saves:
             try:accent=char_tools.active(self.current())
             except Exception:accent=None
-        key=(name,accent)
+        key=(name,accent,self.settings.value('text_size','Large'))
         for n,a in self.theme_actions.items():a.setChecked(n==name)
+        for n,c in getattr(self,'theme_cards',{}).items():c.setChecked(n==name);c.update()
+        for box,act in ((getattr(self,'theme_accent_box',None),self.accent_action),(getattr(self,'theme_turn_box',None),self.turn_action)):
+            if box is not None and box.isChecked()!=act.isChecked():box.blockSignals(True);box.setChecked(act.isChecked());box.blockSignals(False)
         app=QApplication.instance()
         if key==self.theme_key and (app is None or app.styleSheet()==getattr(self,'applied_sheet',None)):return
-        self.theme_key=key;sheet=themes.use(name,accent);self.applied_sheet=sheet
+        self.theme_key=key;sheet=themes.use(name,accent)+themes.size_css(self.settings.value('text_size','Large'));self.applied_sheet=sheet   # v1.09 text size
         if app is not None:
             if app.styleSheet()!=sheet:app.setStyleSheet(sheet)   # v0.65: re-styling every widget costs ~0.35 s; skip when identical
             apply_color_scheme(app,themes.CURRENT.get('rail',''))
@@ -915,11 +1144,14 @@ class Window(BaseWindow):
         for h in self.headings:
             t=h.property('title')
             if isinstance(t,str):h.setText(t.upper() if up else t)
-        for w in (self.brand,self.deck,self.turn):
+        self.apply_menu_layout()
+        for w in (self.brand,self.deck,self.turn,self.menu_header):
             try:w.update()
             except Exception:pass
         for b,r in ((self.export_button,22),(self.palette,40)):
-            try:glow(b,themes.CURRENT['a1'],r)
+            try:
+                if menu_shell.active():b.setGraphicsEffect(None);continue   # v1.01: the menu look has no glow
+                glow(b,themes.CURRENT['a1'],r)
             except Exception:pass
     def deck_cards(self):
         '''[(page, name, section, snapshot)] for every page in the navigation, in menu order.'''
@@ -1052,7 +1284,7 @@ class Window(BaseWindow):
         if event.mimeData().hasUrls() and not self.job:event.acceptProposedAction()
     def dropEvent(self,event):
         urls=[u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
-        if urls:event.acceptProposedAction();self.open_path(urls[0])
+        if urls:event.acceptProposedAction();self.open_with_picker(urls[0])
     def navigate(self,i):
         '''v0.35: wraps the page switch in a 3D turn (Theme menu › 3D page turns).'''
         old=self.stack.currentWidget();before=None;prev=getattr(self,'shown_page',None)
@@ -1243,11 +1475,42 @@ class Window(BaseWindow):
         if self.job:return
         p,_=QFileDialog.getOpenFileName(self,'Open decrypted save',self.settings.value('folder',''),'Decrypted saves (*.zip *.jsav *.dat SARC* sarc*);;All files (*)')
         if not p:return
-        self.open_path(p)
+        self.open_with_picker(p)
+    def recent_paths(self):
+        v=self.settings.value('recent_saves',[]) or []
+        return [str(x) for x in (v if isinstance(v,list) else [v]) if x]
+    def remember_recent(self,path):
+        '''v1.19: the last 5 saves opened, shown on the start screen (paths stay in this PC's settings only).'''
+        p=os.path.normpath(str(path));rows=[p]+[x for x in self.recent_paths() if os.path.normcase(os.path.normpath(x))!=os.path.normcase(p)]
+        self.settings.setValue('recent_saves',rows[:5]);self.refresh_recent()
+    def refresh_recent(self):
+        if not hasattr(self,'recent_box'):return
+        while self.recent_box.count():
+            it=self.recent_box.takeAt(0)
+            if it.widget():it.widget().hide();it.widget().deleteLater()
+        rows=[p for p in self.recent_paths() if os.path.exists(p)]
+        self.recent_title.setVisible(bool(rows));self.recent_buttons=[]
+        for p in rows:
+            b=QPushButton(f'{os.path.basename(p.rstrip(chr(47)+chr(92)))}    ·    {os.path.dirname(p)}');b.setObjectName('tile');b.setMinimumHeight(46);b.setToolTip(p)
+            b.clicked.connect(lambda _=False,x=p:self.open_with_picker(x));self.recent_box.addWidget(b);self.recent_buttons.append(b)
+    def open_with_picker(self,p):
+        '''v1.04: a ZIP or save folder first shows what is inside it; only the picked saves are loaded.'''
+        if self.job:return
+        path=Path(p)
+        try:
+            import jsav
+            is_pack=path.is_dir() or zipfile.is_zipfile(path)
+            stories=[n for n,k,_,_ in jsav.zip_contents(path) if k=='story'] if is_pack else []
+        except Exception:stories=[]
+        if not stories:self.open_path(p);return
+        from zip_picker import ZipPicker
+        dlg=ZipPicker(self,path,kind=self.input_kind)
+        if dlg.exec()!=QDialog.DialogCode.Accepted:return
+        self.open_path(p,only=dlg.chosen)
     def open_folder(self):
         if self.job:return
         p=QFileDialog.getExistingDirectory(self,'Open decrypted save folder',self.settings.value('folder',''))
-        if p:self.open_path(p)
+        if p:self.open_with_picker(p)
     # v0.65: Saves panel (library folder of decrypted saves, slot drop-downs). Nothing is parsed until a slot is picked.
     def library_root(self):
         root=self.settings.value('library_root','')
@@ -1295,9 +1558,10 @@ class Window(BaseWindow):
             export_package(data,out,dest);return out
         self.run_job('Writing the new copy',work,lambda o:self.statusBar().showMessage(f'Wrote {o}: {save_browser.slot_label(member)} now holds {friendly_slot(source_name)}'))
     def pick_library_save(self,path,member):
-        self.pending_slot=member;self.open_path(path)
-        if not self.job and member is None:self.pending_slot=None
-    def open_path(self,p):
+        if member is None:self.pending_slot=None;self.open_with_picker(path);return   # v1.04: show the ZIP's files
+        self.pending_slot=member;self.open_path(path,only={member})
+    def open_path(self,p,only=None):
+        '''Load a save. only (v1.04): the ZIP members to open; None opens every story save in it.'''
         if self.job:return
         if self.unexported() and QMessageBox.question(self,tr('Discard unexported edits?'),tr('Edits are kept in memory until you save or export them. Open another save and discard them?'))!=QMessageBox.StandardButton.Yes:return
         path=Path(p)
@@ -1305,7 +1569,7 @@ class Window(BaseWindow):
             data=capture_source(path)
             members=[]
             try:
-                saves=load(path,data,members=members)
+                saves=load(path,data,members=members,only=only)
             except WrappedStoryError:
                 return data,None,members
             return data,saves,members
@@ -1314,8 +1578,10 @@ class Window(BaseWindow):
             if saves is None:
                 self.open_matching_decoded_zip(path,data)
                 return
-            self.set_source(path,data,saves,members)
-            self.statusBar().showMessage(tr('Save loaded into memory. Nothing is written until you save or export.'))
+            self.open_only=set(only) if only else None
+            self.set_source(path,data,saves,members);self.remember_recent(path)
+            rest=sum(1 for _,k in members if k=='Story save (not opened)')
+            self.statusBar().showMessage(tr('Save loaded into memory. Nothing is written until you save or export.')+(f' {rest} other save(s) in this ZIP were not opened; saving keeps them as they are.' if rest else ''))
         self.run_job('Loading and validating save',operation,complete)
     def open_matching_decoded_zip(self, source, data):
         from jsav import load_matching_decoded_zip
@@ -1385,7 +1651,7 @@ class Window(BaseWindow):
             self.set_source(path,data,reloaded,members)
             if selected in reloaded:self.slots.setCurrentIndex(list(reloaded).index(selected))
             self.statusBar().showMessage(f'Saved {scope} to {path.name}. Original backed up to {backup}')
-        self.run_job('Saving to opened file',lambda:save_in_place(path,original,saves),done)
+        self.run_job('Saving to opened file',lambda:save_in_place(path,original,saves,getattr(self,'open_only',None)),done)
 
     def fill_up(self,kind=None):
         if not self.saves or self.job:return
@@ -1759,12 +2025,24 @@ class Window(BaseWindow):
         if self.edit_current('World clock',lambda s:set_clock(s,when)):self.statusBar().showMessage(tr('In-game date and time set'))
     def max_unlocks(self):
         if not self.saves or self.job:return
-        names=[name for _,rows in unlock_tools.catalogue(self.current())
-               for name,_,status in rows if status!='unlocked']
+        names=unlock_tools.bulk_names(self.current())   # v0.82: story-set entries and garages left out
         if not names:return
         if QMessageBox.question(self,tr('Unlock all'),f'Stage all {len(names)} missing mapped unlocks?')!=QMessageBox.StandardButton.Yes:return
         self.edit_current('Unlock all',lambda save:unlock_tools.set_unlocked(save,names))
 
+    def unlock_activity_menus(self):
+        """v0.82: arcade games, race series, race challenges and drone venue fees; story-set entries left out."""
+        if not self.saves or self.job:return
+        changed=[]
+        if self.edit_current('Unlock activity menus',lambda s:changed.append(unlock_tools.unlock_activities(s))):
+            self.refresh_unlocks();self.statusBar().showMessage(f'Activity menus: {changed[0]} unlocked.')
+    def toggle_cheats_before_ending(self):
+        """v0.94: turn the story-complete marker's unlocked bit on (or off again) so cheats work before the ending."""
+        if not self.saves or self.job:return
+        try:on=not unlock_tools.cheats_before_ending(self.current())
+        except ValueError as e:self.error(str(e));return
+        if self.edit_current('Cheats before the ending',lambda s:unlock_tools.set_cheats_before_ending(s,on)):
+            self.statusBar().showMessage('Cheats usable before the ending: '+('on' if on else 'off'))
     def unlock_all_cheats(self):
         if not self.saves:return
         cheats=unlock_tools.cheat_rows(self.current())
@@ -2253,18 +2531,26 @@ class Window(BaseWindow):
                      self.show_report)
     def show_advanced(self,on):
         for w in self.advanced_widgets:w.setVisible(bool(on))
+        self.apply_menu_layout()
+        if on and self.isVisible() and menu_shell.active() and hasattr(self,'menu_tabs'):self.menu_tab('Advanced')   # v1.01: show what was just turned on
         for t,c in getattr(self,'id_columns',[]):
             if t is not getattr(self,'inv',None):t.setColumnHidden(c,not on)   # Inventory has its own technical-columns switch
         self.settings.setValue('advanced',bool(on))
         if not on and self.nav.currentRow() in (5,6,7,8):self.nav.setCurrentRow(0)
     def refresh_unlocks(self):
+        keep={self.unlock_rows[ix.row()][0] for ix in self.unlock_table.selectionModel().selectedRows() if ix.row()<len(self.unlock_rows)} if getattr(self,'unlock_rows',None) else set()   # v1.20 keep picks
         self.unlock_rows=[]
-        if not self.saves:return
+        if not self.saves:self.fill(self.unlock_table,[]);self.filter_unlocks();return
         try:cat=unlock_tools.catalogue(self.current())
         except Exception as e:self.error(e);return
         self.unlock_rows=[(n,lab,st,c) for c,rows in cat for n,lab,st in rows]
         words={'unlocked':'✓ Unlocked','known':'Locked','absent':'Locked (not seen yet)'}
         self.fill(self.unlock_table,[(lab,c,words.get(st,st)) for n,lab,st,c in self.unlock_rows])
+        if keep:
+            from PyQt6.QtCore import QItemSelectionModel
+            sm=self.unlock_table.selectionModel()
+            for k,r in enumerate(self.unlock_rows):
+                if r[0] in keep:sm.select(self.unlock_table.model().index(k,0),QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
         cur=self.unlock_cat.currentText();self.unlock_cat.blockSignals(True);self.unlock_cat.clear();self.unlock_cat.addItems(['All categories']+[c for c,_ in cat]);self.unlock_cat.setCurrentText(cur or 'All categories');self.unlock_cat.blockSignals(False)
         self.filter_unlocks()
     def filter_unlocks(self,*_):
@@ -2272,10 +2558,25 @@ class Window(BaseWindow):
         for i,(name,lab,st,cat) in enumerate(self.unlock_rows):
             show=(c in ('','All categories') or cat==c) and q in f'{name} {lab} {cat}'.lower();self.unlock_table.setRowHidden(i,not show);n+=show
         done=sum(r[2]=='unlocked' for r in self.unlock_rows);self.unlock_count.setText(f'{done} of {len(self.unlock_rows)} unlocked · {n} shown')
+        self.unlock_big.setText(f'{done} / {len(self.unlock_rows)} UNLOCKED' if self.unlock_rows else '—');self.unlock_bar.setRange(0,max(1,len(self.unlock_rows)));self.unlock_bar.setValue(done);self.unlock_picked()   # v1.20
+    def unlock_picked(self):
+        '''v1.20: the panel shows the one picked unlock, or how many are picked.'''
+        rows=sorted({ix.row() for ix in self.unlock_table.selectionModel().selectedRows() if not self.unlock_table.isRowHidden(ix.row())}) if self.unlock_rows else []
+        rows=[r for r in rows if r<len(self.unlock_rows)]
+        if len(rows)==1:
+            n,lab,st,c=self.unlock_rows[rows[0]];self.unlock_title.setText(lab);self.unlock_sub.setText(str(c).upper())
+            self.unlock_state.setText({'unlocked':tr('UNLOCKED'),'absent':tr('LOCKED · NOT SEEN YET')}.get(st,tr('LOCKED')));self.unlock_state.setProperty('found',st=='unlocked')
+        elif rows:
+            on=sum(self.unlock_rows[r][2]=='unlocked' for r in rows);self.unlock_title.setText(f'{len(rows)} SELECTED');self.unlock_sub.setText(', '.join(sorted({self.unlock_rows[r][3] for r in rows}))[:80].upper())
+            self.unlock_state.setText(f'{on} UNLOCKED · {len(rows)-on} LOCKED');self.unlock_state.setProperty('found',on==len(rows))
+        else:self.unlock_title.setText(tr('Pick one or more on the left'));self.unlock_sub.setText('')
+        self.unlock_state.setVisible(bool(rows));self.unlock_state.style().unpolish(self.unlock_state);self.unlock_state.style().polish(self.unlock_state)
+        self.unlock_do.setEnabled(bool(self.saves) and any(self.unlock_rows[r][2]!='unlocked' for r in rows));self.unlock_undo.setEnabled(bool(self.saves) and any(self.unlock_rows[r][2]=='unlocked' for r in rows))
     def apply_unlocks(self,unlock,shown=False):
         if shown:rows=[i for i in range(len(self.unlock_rows)) if not self.unlock_table.isRowHidden(i)]
         else:rows=sorted({ix.row() for ix in self.unlock_table.selectionModel().selectedRows()})
         names_=[self.unlock_rows[i][0] for i in rows if 0<=i<len(self.unlock_rows)]
+        if shown and unlock:names_=[n for n in names_ if not unlock_tools.story_set(n)]   # v0.82: the story sets these
         if not names_:self.error(ValueError('Pick one or more unlocks first'));return
         if self.edit_current('Unlocks' if unlock else 'Locks',lambda s:unlock_tools.set_unlocked(s,names_,unlock)):self.refresh_unlocks();self.statusBar().showMessage(f"{'Unlocked' if unlock else 'Locked'} {len(names_)} entries")
     def refresh_collections(self):
@@ -2352,9 +2653,18 @@ class Window(BaseWindow):
         for n,(title,value,limit,ok,key) in enumerate(cards):
             card=QFrame();card.setObjectName('stat');cl=QVBoxLayout(card);cl.setContentsMargins(16,12,16,12);cl.setSpacing(4)
             cl.addWidget(self.label(title.upper(),'section'))
-            big=self.label('—' if value is None else (f'${value:,}' if key[0]=='account' else f'{value:,}'),'metric');cl.addWidget(big)
+            big=self.label('—' if value is None else (f'${value:,}' if key[0]=='account' else f'{value:,}'),'metric');big.setObjectName('moneybig');cl.addWidget(big)   # v1.17 bigger
+            cap=self._money_max(self.account_rows[key[1]]) if key[0]=='account' and ok else None
+            if cap:   # v1.17: how full it is
+                from PyQt6.QtWidgets import QProgressBar
+                bar=QProgressBar();bar.setObjectName('bigbar');bar.setTextVisible(False);bar.setFixedHeight(8);bar.setRange(0,1000);bar.setValue(min(1000,int(1000*(value or 0)/cap)));cl.addWidget(bar)
             cl.addWidget(self.label(limit,'muted'))
             row=QHBoxLayout();edit=QLineEdit();edit.setPlaceholderText(tr('New amount'));row.addWidget(edit,1)
+            quick=QHBoxLayout();quick.setSpacing(6)
+            for step,txt in ((1000,'+1K'),(10000,'+10K'),(100000,'+100K')):   # v1.17: fills the box only; Set writes
+                q=QPushButton(txt);q.setObjectName('quickadd');q.setEnabled(bool(ok));quick.addWidget(q)
+                q.clicked.connect(lambda _=False,e=edit,v=value,s_=step,c_=cap:e.setText(str(min((int(e.text().replace(',','') or 0) if e.text().replace(',','').isdigit() else (v or 0))+s_,c_ or 2**31-1))))
+            quick.addStretch(1);cl.addLayout(quick)
             mx=QPushButton(tr('Max'));st=QPushButton(tr('Set'));st.setObjectName('primary');row.addWidget(mx);row.addWidget(st);cl.addLayout(row)
             for w_ in (edit,mx,st):w_.setEnabled(bool(ok))
             mx.clicked.connect(lambda _=False,k=key,e=edit:self.money_card_max(k,e))
@@ -2501,6 +2811,27 @@ class Window(BaseWindow):
         n=[0]
         def go(s):n[0]=weapon_add.add(s,ids,groups_)
         if self.edit_current('Add weapons',go):self.refresh_weapons();self.statusBar().showMessage(f'Added {n[0]} weapon(s)' if n[0] else 'Nothing added: already owned')
+    def weapon_look(self,choice=None):
+        """v0.99: swap a gun's camo or finish for one the game has shown on that gun (weapon_looks.py).
+        choice=(index into looks, option index) skips the dialogs (tests)."""
+        if not self.saves or self.job:return
+        import weapon_looks as wl
+        rows=wl.looks(self.current())
+        if not rows:self.statusBar().showMessage('No gun in this save has another camo or finish the game has shown');return
+        if choice is None:
+            labels=[f"{('Lucia','Jason')[r[0]] if r[0]<2 else 'Group '+str(r[0])} · {wl.label(r[2])} · {wl.KIND[r[3]]}: {wl.label(r[4])}" for r in rows]
+            pick,ok=QInputDialog.getItem(self,tr('Camo & finish'),tr('Gun:'),labels,0,False)
+            if not ok:return
+            r=rows[labels.index(pick)];opts=[o for o in r[5] if o!=r[4]]
+            if not opts:self.statusBar().showMessage('No other option for that gun');return
+            names_=[wl.label(o) for o in opts]
+            new,ok=QInputDialog.getItem(self,tr('Camo & finish'),tr(f'{wl.KIND[r[3]]}:'),names_,0,False)
+            if not ok:return
+            item=opts[names_.index(new)]
+        else:
+            r=rows[choice[0]];item=[o for o in r[5] if o!=r[4]][choice[1]]
+        if self.edit_current(f'{wl.KIND[r[3]]}: {wl.label(item)}',lambda s:wl.set_look(s,r[0],r[1],item)):
+            self.statusBar().showMessage(f'{wl.label(r[2])}: {wl.KIND[r[3]].lower()} set to {wl.label(item)}')
     def unlock_variants(self,everything):
         if not self.saves or self.job:return
         if everything:targets=None;label='every named variant of every weapon both characters own'
@@ -2517,6 +2848,11 @@ class Window(BaseWindow):
         self.variant_label.setText(', '.join(n+(' ✓' if h else '') for _,n,h in ks) if ks else ('This weapon has no named variants' if self.weapon_index>=0 else 'Pick a weapon to see its named variants'))
         self.variant_one.setEnabled(bool(ks) and any(not h for _,_,h in ks))
         self.fill(self.part_table,[(p['label'],p['name'],p['note'] or (len(p['options']) if p['options'] else 'none')) for p in parts]);self.part_selected(-1)
+        if hasattr(self,'weapon_title'):   # v1.12 weapon panel
+            ok=self.weapon_index>=0;r=self.weapon_rows[i] if ok else None
+            self.weapon_title.setText(r['weapon_name'] if ok else tr('Pick a weapon on the left'))
+            vt=(f"   ·   VARIANTS {sum(k[2] for k in ks)}/{len(ks)}" if ks else '')
+            self.weapon_sub.setText(f"{str(r['character']).upper()}   ·   {len(parts)} PARTS   ·   {sum(1 for p in parts if p['options'])} CHANGEABLE{vt}" if ok else '')
     def part_selected(self,i,*_):
         w=self.weapon_index;parts=self.weapon_rows[w]['parts'] if 0<=w<len(self.weapon_rows) else []
         self.part_options=parts[i]['options'] if 0<=i<len(parts) else []
@@ -2712,6 +3048,11 @@ class Window(BaseWindow):
             if it is not None and cat:it.setToolTip(f'{n} · {cat}')
     def item_selected(self,i,*_):
         ok=bool(self.saves) and 0<=i<len(self.item_rows);self.item_give.setEnabled(ok)
+        if hasattr(self,'item_title'):   # v1.13 item panel
+            t=self.item_table;cell=lambda c:(t.item(i,c).text() if ok and t.item(i,c) else '—')
+            self.item_title.setText(cell(0) if ok else tr('Pick an item on the left'))
+            self.item_sub.setText(f"{self.item_kind.currentText().upper()}   ·   STACK LIMIT {cell(3)}" if ok else '')
+            for k,(who,c) in enumerate((('Lucia',1),('Jason',2))):self.item_counts[who].setText((cell(c) if cell(c)!='—' else '0') if ok else '—')
         self.item_amount.setPlaceholderText((f'1 to {item_add.EXTENDED_CAP:,}' if self.extended_limits.isChecked() else f'1 to {self.item_rows[i][2]}') if ok else 'Pick an item first');self.item_amount.setText(str(item_add.EXTENDED_CAP if self.extended_limits.isChecked() else self.item_rows[i][2]) if ok else '')
     def give_item(self,shown=False):
         if not self.saves or self.job:return
@@ -2748,6 +3089,13 @@ class Window(BaseWindow):
                                            for model,name,group in self.model_rows])
             self.model_picker.setCurrentIndex(-1)
         self.filter_models()
+    def model_selected(self,i,*_):
+        '''v1.15: show the picked personality in the panel.'''
+        ok=type(i) is int and 0<=i<len(self.model_rows)
+        if ok:h,n,g=self.model_rows[i]
+        self.model_title.setText(n if ok else tr('Pick a personality on the left'));self.model_sub.setText(f'{str(g).upper()}   ·   0x{h:08X}' if ok else '')
+        self.model_risk.setVisible(ok and h not in char_tools.CHARACTERS.values())
+        if ok:self.model_hex.clear()   # the panel's button uses the picked row when the box is empty
     def pick_model_group(self,g):self.model_group=g;self.model_chips.select(g);self.filter_models()
     def filter_models(self,*_):
         q=self.model_filter.text().strip().lower()
@@ -2793,6 +3141,12 @@ class Window(BaseWindow):
             show=(not self.coll2_cat or cat==self.coll2_cat) and (not miss or not found) and q in f'{lab} {cat} {tr(cat)} {h:08x}'.lower();self.coll2_table.setRowHidden(i,not show);n+=show
         self.coll2_count.setText(f'{sum(r[3] for r in self.coll2_rows)} of {len(self.coll2_rows)} found · {n} shown')
     def coll2_selected(self,i,*_):
+        if hasattr(self,'coll2_title'):   # v1.14 collectible panel
+            ok=0<=i<len(self.coll2_rows);t=self.coll2_table;cell=lambda c:(t.item(i,c).text() if ok and t.item(i,c) else '—')
+            self.coll2_title.setText(cell(0) if ok else tr('Pick a collectible on the left'));self.coll2_title.setProperty('size','s' if ok and max(map(len,cell(0).split() or [''])) > 18 else 'm');self.coll2_title.style().unpolish(self.coll2_title);self.coll2_title.style().polish(self.coll2_title);self.coll2_sub.setText(cell(1).upper() if ok else '')
+            found=ok and bool(self.coll2_rows[i][3]);self.coll2_state.setText(tr('FOUND') if found else tr('NOT FOUND YET') if ok else '');self.coll2_state.setVisible(ok)
+            self.coll2_state.setProperty('found',found);self.coll2_state.style().unpolish(self.coll2_state);self.coll2_state.style().polish(self.coll2_state)
+            self.coll2_facts['Found (UTC)'].setText((self.coll2_rows[i][4] or ('Yes' if found else 'Not yet')) if ok else '—');self.coll2_facts['Location'].setText(cell(3))
         self.coll2_go.setEnabled(bool(self.saves) and 0<=i<len(self.coll2_rows) and self.coll2_rows[i][5] is not None and self.coll2_rows[i][5][2] is not None)
     def go_to_collectible(self):
         i=self.coll2_table.currentRow()
@@ -3147,6 +3501,69 @@ class Window(BaseWindow):
         todo = '\n'.join(f'• {label}' for label, d in st if not d)
         self.apply_activity('Repair Jason’s house', f'Complete these house repairs?\n\n{todo}', hr.complete)
 
+    def stunts_dialog(self, choice=None):
+        """v0.78: finish found stunts, or find and finish every stunt (stunts.py keeps every counter in step)."""
+        if not self.saves or self.job:
+            return
+        import stunts
+        try:
+            sm = stunts.summary(self.current())
+        except Exception:
+            sm = {}
+        if not sm or not any(r for _, _, r in sm.values()):
+            QMessageBox.information(self, tr('Stunts'), tr('This slot has no stunt records.'))
+            return
+        names = {'jumps': 'Stunt jumps', 'base': 'Base jumps', 'bridges': 'Under the bridge + knife flights'}
+        text = '\n'.join(f'{names[k]}: {d} done, {f} found, of {r}' for k, (d, f, r) in sm.items())
+        if choice is None:   # tests pass choice='found' / 'all' instead of clicking
+            box = QMessageBox(QMessageBox.Icon.Question, tr('Stunts'), text, parent=self)
+            found_btn = box.addButton(tr('Finish found stunts'), QMessageBox.ButtonRole.AcceptRole)
+            all_btn = box.addButton(tr('Every stunt'), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            choice = {id(found_btn): 'found', id(all_btn): 'all'}.get(id(box.clickedButton()))
+        if choice not in ('found', 'all'):
+            return
+        every = choice == 'all'
+        changed = []
+        if self.edit_current('Stunts', lambda save: changed.append(stunts.complete(save, everything=every))):
+            self.refresh_completion()
+            done = sum(d for d, _, _ in stunts.summary(self.current()).values())
+            self.statusBar().showMessage(f'Stunts: {changed[0]} newly done, {done} done in total.')
+
+    def win_vc_races(self):
+        """v0.93: win the nine Hit 'n' Run VC races with the game's records (races_vc.py)."""
+        if not self.saves or self.job:return
+        import races_vc
+        n=[0]
+        if self.edit_current("Hit 'n' Run VC races",lambda s:n.__setitem__(0,races_vc.win_all(s))):
+            self.refresh_completion();self.statusBar().showMessage(f"Hit 'n' Run VC: {n[0]} races newly won, 9 / 9 with the game's records")
+    def robberies_dialog(self, choice=None):
+        """v0.80: mark robbery locations fully hit (robberies.py keeps the checklist counters in step)."""
+        if not self.saves or self.job:
+            return
+        import robberies
+        try:
+            sm = robberies.summary(self.current())
+        except Exception as e:
+            self.error(e); return
+        text = chr(10).join(f'{label}: {done} of {total} fully hit' for _, label, done, total in sm)
+        groups = {'banks': ['fleeca', 'lombank', 'shorefront', 'otherbank', 'payday'], 'smash': ['jewelry', 'pawn'],
+                  'stickups': ['liquor', 'convenience'], 'all': None}
+        if choice is None:   # tests pass a key of groups instead of clicking
+            box = QMessageBox(QMessageBox.Icon.Question, tr('Robberies'), text, parent=self)
+            btns = {id(box.addButton(tr(t), QMessageBox.ButtonRole.AcceptRole)): k for k, t in
+                    (('banks', 'Banks + payday loans'), ('smash', "Smash 'n' grabs"), ('stickups', 'Stick-ups'), ('all', 'Everything'))}
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            choice = btns.get(id(box.clickedButton()))
+        if choice not in groups:
+            return
+        changed = []
+        if self.edit_current('Robberies', lambda save: changed.append(robberies.fully_hit(save, groups[choice]))):
+            self.refresh_completion()
+            self.statusBar().showMessage(f'Robberies: {changed[0]} locations marked fully hit.')
+
     def apply_activity(self, title, prompt, operation):
         if not self.saves or self.job:
             return
@@ -3288,9 +3705,12 @@ class Window(BaseWindow):
             for n in names:
                 if past:ch,raised=condition_bulk.past_max(save,n);log.append(f'{n}: {len(ch)} fields, {raised} pocket items -> {condition_bulk.POCKET_PAST}')
                 else:ch=condition_bulk.max_all(save,n);log.append(f'{n}: {len(ch)} fields at max')
+                import skills;sk=skills.max_out(save,[n])   # v0.88: skills 99, special meter 100 (raise only)
+                if sk:log.append(f'{n}: skills + special meter')
             if len(names)==2:   # Both: the couple's relationship to its normal maximum too
-                from character_condition import apply,_COUPLE
-                apply(save,_COUPLE,relationship=100,relationship_level=3);log.append('relationship 100, level 3')
+                from character_condition import max_relationship
+                r=max_relationship(save)
+                if r:log.append(f'relationship {r[0]}, level {r[1]}')
         if self.edit_current('Push past max' if past else 'Max all',go):
             self.refresh_character_condition();self.statusBar().showMessage(' · '.join(log))
 
@@ -3393,6 +3813,31 @@ class Window(BaseWindow):
             self.statusBar().showMessage(f'Unlocked {sum(a for a, _ in added):,} garments'
                                          + (f'; {spare:,} did not fit the inventory.' if spare else '.'))
 
+    def of_story_hair(self,choice=None):
+        """v0.97: give Lucia a story hairstyle (story_hair.py); choice=(style id, colour) skips the dialog (tests)."""
+        if not self.saves or self.job:return
+        import story_hair
+        if choice is None:
+            names=list(story_hair.STYLES.values())
+            pick,ok=QInputDialog.getItem(self,tr("Lucia's story hair"),tr('Hairstyle:'),names,0,False)
+            if not ok:return
+            col,ok=QInputDialog.getItem(self,tr("Lucia's story hair"),tr('Hair colour:'),['Keep her colour','Story colour (dark)'],0,False)
+            if not ok:return
+            choice=(next(h for h,n in story_hair.STYLES.items() if n==pick),'story' if col.startswith('Story') else 'keep')
+        n=[0]
+        if self.edit_current("Lucia's story hair",lambda s:n.__setitem__(0,story_hair.set_style(s,*choice))):
+            self.refresh_outfits();self.statusBar().showMessage(f"Lucia's hair: {story_hair.STYLES[choice[0]]}" if n[0] else "Lucia already has that hair")
+    def of_take_off_extras(self):
+        """v1.00: take off items worn outside the outfit (worn_extras.py), for the selected character."""
+        if not self.saves or self.job:return
+        import worn_extras, outfits as _o
+        found=[(cid,i) for cid in _o.CHARACTERS for _,i in worn_extras.worn_outside(self.current(),cid)]
+        if not found:self.statusBar().showMessage('Nothing is worn outside the outfits');return
+        n=[0]
+        def go(s):
+            for cid in _o.CHARACTERS:n[0]+=worn_extras.take_off(s,cid)
+        if self.edit_current('Take off items worn outside the outfit',go):
+            self.refresh_outfits();self.statusBar().showMessage(f'Took off {n[0]}: '+', '.join(f"{_o.CHARACTERS[c]}: {worn_extras.label(i)}" for c,i in found)[:200])
     def of_wear_vest(self):
         """v0.67 (experimental): put on each character's owned vest (flag + worn outfit entry, as the game writes)."""
         if not self.saves or self.job:
@@ -3491,10 +3936,10 @@ class Window(BaseWindow):
     def of_selected(self,*_):
         try:r=self.of_current()
         except ValueError:
-            self.of_empty_hint.hide();self.wd_title.setText(tr('Pick an outfit'))
+            self.of_empty_hint.hide();self.wd_title.setText(tr('Pick an outfit'));self.wd_sub.setText('')
             self.fill(self.of_pieces,[]);return
         active=self.wd_info.get(r['char'],{}).get('active')
-        self.wd_title.setText(f"Slot {r['slot']} · {r['title']}"+('  ·  wearing now' if r['outfit']==active else ''))
+        self.wd_title.setText(str(r['title']));self.wd_sub.setText((f"OUTFIT SLOT {r['slot']}"+('   ·   WEARING NOW' if r['outfit']==active else '')))   # v1.11
         self.of_empty_hint.setText(tr('This slot is empty. Search clothing on the right to equip pieces, or load a saved outfit.'))
         self.of_empty_hint.setVisible(not r['pieces'])
         def slot(cid):
@@ -3826,6 +4271,9 @@ class Window(BaseWindow):
             self.refresh_challenges()
             self.statusBar().showMessage(f'Completed {n[0]} challenge(s) and synced the challenge counts.' if n[0] else 'Challenge counts synced.')
     def refresh_vehicles(self):
+        keep=None   # v1.10: keep the picked car picked after an edit
+        i=self.vehicle_table.currentRow() if hasattr(self,'vehicle_table') else -1
+        if type(i) is int and 0<=i<len(getattr(self,'vehicle_rows',[])):keep=(self.vehicle_rows[i]['group'],self.vehicle_rows[i]['uid'])
         self.vehicle_rows=[]
         if self.saves:
             try:self.vehicle_rows=vehicle_tools.vehicles(self.current())
@@ -3834,6 +4282,9 @@ class Window(BaseWindow):
         self.fill(self.vehicle_table,[(v['model_name'] or v['model'],v['plate'].strip() if v['plate'] else 'no plate',friendly_storage(v['storage']),friendly_space(v['slot']),(specials.get((v['group'],v['uid'])) or {}).get('preset_name') or '—',v['payload'] or '—') for v in self.vehicle_rows])
         self.filter_vehicles()
         self.vehicle_selected(-1)
+        if keep:
+            j=next((k for k,v in enumerate(self.vehicle_rows) if (v['group'],v['uid'])==keep),-1)
+            if j>=0 and not self.vehicle_table.isRowHidden(j):self.vehicle_table.selectRow(j)
     def vehicle_current(self):
         i=self.vehicle_table.currentRow()
         if type(i) is not int or not 0<=i<len(self.vehicle_rows):raise ValueError('Pick a vehicle first')
@@ -3852,6 +4303,33 @@ class Window(BaseWindow):
         if not self.saves or self.job:return
         code,ok=QInputDialog.getMultiLineText(self,tr('Insert vehicle from code'),tr('Paste a VICECAR1: code (copied with Copy share code):'),QApplication.clipboard().text() if QApplication.clipboard().text().startswith(vehicle_share.PREFIX) else '')
         if not ok or not code.strip():return
+        self.insert_vehicle_into_storage(code)
+
+    def insert_vehicle_model(self):
+        if not self.saves or self.job:
+            return
+        entries = []
+        for member, save in self.saves.items():
+            if vehicle_tools.PAYLOAD_BLOCK not in save.entries:
+                continue
+            for car in vehicle_tools.vehicles(save):
+                label = f'{car["model_name"] or car["model"]} · {car["model"]} · {car["plate"] or "No plate"}'
+                entries.append((label, (member, car['group'], car['uid']), friendly_slot(member)))
+        if not entries:
+            self.error('No vehicle templates in the opened archive.')
+            return
+        choice = self.choose_catalog_entry('Add vehicle by model', entries)
+        if choice is None:
+            return
+        member, group, uid = choice
+        try:
+            code = vehicle_share.share_code(self.saves[member], group, uid)
+        except ValueError as exc:
+            self.error(exc)
+            return
+        self.insert_vehicle_into_storage(code)
+
+    def insert_vehicle_into_storage(self, code):
         try:
             what=vehicle_share.describe_code(code);places=vehicle_share.storages(self.current())
             if not places:raise ValueError('This save has no vehicle storage to insert into')
@@ -3871,6 +4349,7 @@ class Window(BaseWindow):
         index=self.vehicle_table.currentRow()
         if isinstance(index,int) and 0<=index<len(self.vehicle_rows) and self.vehicle_table.isRowHidden(index):
             self.vehicle_table.setCurrentCell(-1,-1)
+        self.show_vehicle_detail(self.vehicle_table.currentRow())
     def vehicle_selected(self,i,*_):
         valid=bool(self.saves) and 0<=i<len(self.vehicle_rows) and self.vehicle_rows[i]['plate'] is not None
         self.vehicle_index=i if 0<=i<len(self.vehicle_rows) else -1;self.refresh_mods()
@@ -3878,6 +4357,40 @@ class Window(BaseWindow):
             n=vehicle_share.space_number(self.vehicle_rows[i]['slot'])
             if n in vehicle_share.SPACES and hasattr(self,'space_box'):self.space_box.setCurrentIndex(vehicle_share.SPACES.index(n))
         self.plate_apply.setEnabled(valid);self.plate_value.setEnabled(any(v['plate'] is not None for v in self.vehicle_rows));self.plate_value.setText(self.vehicle_rows[i]['plate'].rstrip() if valid else '')
+        self.show_vehicle_detail(i)
+    def show_vehicle_detail(self,i):
+        '''v1.10: fill the right-hand panel for the picked car (name, plate badge, where it is kept).'''
+        if not hasattr(self,'vehicle_title'):return
+        t=self.vehicle_table;ok=type(i) is int and 0<=i<len(self.vehicle_rows)
+        cell=lambda c:(t.item(i,c).text() if ok and t.item(i,c) else '—')
+        self.vehicle_title.setText(cell(0) if ok else tr('Pick a vehicle on the left'))
+        plate=self.vehicle_rows[i]['plate'] if ok else None
+        self.vehicle_plate_badge.setText(plate.rstrip() if plate and plate.strip() else '');self.vehicle_plate_badge.setVisible(bool(plate and plate.strip()))
+        for k,c in (('Stored at',2),('Space',3),('Special version',4),('Payload ID',5)):self.vehicle_facts[k].setText(cell(c))
+        n=sum(not t.isRowHidden(r) for r in range(len(self.vehicle_rows)))
+        self.vehicle_count.setText(f'{n} of {len(self.vehicle_rows)} vehicles' if self.vehicle_rows else tr('No stored vehicles in this save'))
+    def remove_trackers(self):
+        """v0.96: take the tracker out of the selected cars so a mod shop services them (vehicle_trackers.py)."""
+        if not self.saves or self.job or not self.vehicle_rows:return
+        import vehicle_trackers
+        rows=[i.row() for i in self.vehicle_table.selectionModel().selectedRows() if not self.vehicle_table.isRowHidden(i.row())] or [self.vehicle_table.currentRow()]
+        uids=[self.vehicle_rows[r]['uid'] for r in rows if 0<=r<len(self.vehicle_rows)]
+        n=[0]
+        def go(s):
+            for u in uids:n[0]+=vehicle_trackers.remove(s,u)
+        if self.edit_current('Remove tracker',go):
+            self.refresh_vehicles();self.statusBar().showMessage(f'Trackers removed from {n[0]} of {len(uids)} vehicle(s)' if n[0] else 'No tracker on the selected vehicle(s)')
+    def fix_raul_call(self):
+        """v0.95: re-arm Raul's call in a save stuck after Heavy Lifting (storyfix.py)."""
+        if not self.saves or self.job:return
+        import storyfix
+        state=storyfix.raul_state(self.current())
+        if state!='stuck':
+            self.statusBar().showMessage({'armed':'Raul’s call is already waiting in this save.','done':'Raul has already called in this save.',
+                        'not_reached':'This save is not between Heavy Lifting and Making Gainz in Chapter 4.',
+                        'no_sign':'This save does not show the stuck-call sign, so there is nothing to fix.'}[state]);return
+        if self.edit_current("Fix: Raul won't call Lucia",storyfix.fix_raul):
+            self.refresh_missions();self.statusBar().showMessage('Raul’s call re-armed: load the save, switch to Lucia and walk around for 2-3 minutes.')
     def apply_plate(self, all_vehicles=False):
         if not self.saves or self.job:return
         if all_vehicles:
@@ -4009,12 +4522,25 @@ class Window(BaseWindow):
         self.map_label.setText(f'Areas uncovered: {a} of {at} ({100*a//at}%)   ·   Regions: {r} of {rt}')
         miss=[n for n,f in regs if not f];self.map_regions.setText(('Regions still hidden: '+', '.join(miss)) if miss else 'Every region uncovered.')
         self.map_all.setEnabled(a<at or r<rt)
-    def reveal_map(self,areas,regions):
+    def discover_places(self):
+        """v0.89: finish the 28 shop/place map categories the way the game does (places.py)."""
         if not self.saves or self.job:return
-        what='every area and region' if areas else 'every region'
+        import places
         n=[0]
-        def go(s):n[0]=map_reveal.reveal(s,areas,regions)
-        if self.edit_current('Reveal map',go):self.refresh_map();self.statusBar().showMessage(f'Uncovered {n[0]} map areas')
+        if self.edit_current('Discover shops and places',lambda s:n.__setitem__(0,places.discover(s))):
+            self.refresh_map();self.statusBar().showMessage(f'Shops and places: {n[0]} categories discovered')
+    def reveal_map(self,areas,regions,leave_one=False):
+        if not self.saves or self.job:return
+        leave=None;left=''
+        if leave_one:   # v0.84: keep one region (not on the map yet) for the game to uncover, so the trophy pops in game
+            opts=map_reveal.leave_choices(self.current())
+            if not opts:self.error(ValueError('Every region is already on the map; there is none left to keep.'));return
+            leave,left=opts[0]
+        n=[0]
+        def go(s):n[0]=map_reveal.reveal(s,areas,regions,leave=leave)
+        if self.edit_current('Reveal map',go):
+            self.refresh_map()
+            self.statusBar().showMessage(f'Uncovered {n[0]} map areas'+(f'; drive into {left} to finish the map' if left else ''))
     def refresh_world(self):
         self.refresh_map()
         for w in self.xyz:w.clear()
@@ -4114,6 +4640,17 @@ class Window(BaseWindow):
         if QMessageBox.question(self,tr(label),f'Load in {metres:,.0f} m above your current position?')!=QMessageBox.StandardButton.Yes:return
         if self.edit_current(label,lambda save:upkeep.launch(save,metres)):
             self.statusBar().showMessage(f'{tr(label)}: you will load in {metres:,.0f} m higher.');self.refresh_world()
+    def teleport_spot(self,label=None):
+        """v0.98: load in at a spot where the game itself loaded a player in (teleport_spots_data.py)."""
+        if not self.saves or self.job:return
+        from teleport_spots_data import SPOTS
+        names=[s[0] for s in SPOTS]
+        if label is None:
+            label,ok=QInputDialog.getItem(self,tr('Game save spots'),tr('Load in at (places where the game itself saved a player):'),names,0,False)
+            if not ok:return
+        _,x,y,z=SPOTS[names.index(label)]
+        if self.edit_current('Position: '+label,lambda s:set_coords(s,(x,y,z))):
+            self.refresh_world();self.statusBar().showMessage(f'You will load in at {label}')
     def apply_coords(self):
         if not self.saves or self.job:return
         before=dict(self.current().edits)
@@ -4276,8 +4813,8 @@ def run_selftest(app, window, save_path, report_path):
 def startup_style():
     '''v0.65: the stylesheet of the theme the user last chose, so the window does not restyle everything again.'''
     try:
-        name=QSettings('iforgottosave','ViceSaveEditor').value('theme','Leonida Dusk')
-        return themes.use(name if name in themes.THEMES else 'Leonida Dusk',None)
+        st=QSettings('iforgottosave','ViceSaveEditor');name=st.value('theme',menu_shell.MENU_THEME) if st.value('menu_look_v1') is not None else menu_shell.MENU_THEME
+        return themes.use(name if name in themes.THEMES else menu_shell.MENU_THEME,None)
     except Exception:
         return STYLE
 

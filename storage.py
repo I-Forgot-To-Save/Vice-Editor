@@ -66,7 +66,7 @@ def backup_snapshot(data, source_name, folder):
     return dest
 
 
-def save_in_place(path, original, saves):
+def save_in_place(path, original, saves, only=None):
     """Replace one opened file after validating the replacement and backing up the original."""
     from jsav import load, source_bytes
     from research import export_package
@@ -95,7 +95,7 @@ def save_in_place(path, original, saves):
             write_new_file(output, data)
         data = output.read_bytes()
         members = []
-        reloaded = load(path, data, members=members)
+        reloaded = load(path, data, members=members, only=only)
         backup = backup_snapshot(original, path.name, path.parent / 'Vice Backups')
         shutil.copymode(path, output)
         check_source()

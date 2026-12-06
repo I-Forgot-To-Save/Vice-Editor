@@ -234,7 +234,8 @@ def clothing_unlock_status(save, char):
     from garment_unlock_data import GARMENTS
     _, _, rows, _ = _wardrobe_parts(save, char)
     owned = {row.item & 0xffffffff for row in rows}
-    want = GARMENTS[CHARACTERS[char]]
+    from story_garments_data import STORY   # v0.86: story garments count only once the story has given them
+    want = [(i, s) for i, s in GARMENTS[CHARACTERS[char]] if i not in STORY or i in owned]
     return sum(1 for i, _ in want if i in owned), len(want)
 
 
@@ -252,7 +253,8 @@ def unlock_all_clothing(save, char):
     from money import _all_guids
     target, group, current, parent = _wardrobe_parts(save, char)
     owned = {row.item & 0xffffffff for row in current}
-    missing = [(i, slot) for i, slot in GARMENTS[CHARACTERS[char]] if i not in owned]
+    from story_garments_data import STORY   # v0.86: the story gives these; early they can softlock Bird in the Hand
+    missing = [(i, slot) for i, slot in GARMENTS[CHARACTERS[char]] if i not in owned and i not in STORY]
     room = max(0, CAPACITY - len(walk(group)))
     fit = missing[:room]
     if not fit:

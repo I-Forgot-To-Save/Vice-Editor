@@ -25,7 +25,13 @@ def plan(save, kind=None, *, extended=False):
 
 # v0.66: consumables the character carries in slotid_pocket; caps are the game's own pocket stack limits
 # (item_data.LIMITS: Adrenaline 3, Cigarettes 40, Macizo Cigar 3, Zombix 5).
-CONSUMABLES = {0x11B52F05: 'Adrenaline', 0x3C9C3511: 'Cigarettes', 0x2C9435B6: 'Macizo Cigar', 0x2D06662E: 'Zombix'}
+CONSUMABLES = {0x11B52F05: 'Adrenaline', 0x3C9C3511: 'Cigarettes', 0x2C9435B6: 'Macizo Cigar', 0x2D06662E: 'Zombix',
+               0xDBECA8C0: 'Driip Vape', 0xA1DE5A95: 'Joint', 0x06210773: 'Vitality Manifestick', 0x38586BE1: 'Pure Manifestick'}
+# v0.87: the highest the game itself has written on a carried row: Joint 1 and Manifesticks 5 (game-written saves of
+# three consoles, Save Garage 1.50 notes; our sample agrees), Vape 3 (our game-made sample; Save Garage saw 2). Our
+# other saves hold editor values like 9,999,999. The item data allows Joint 3 and Manifestick 10, which no game-made
+# row reaches. Fill up raises only, never past these.
+GAME_SEEN = {0xDBECA8C0: 3, 0xA1DE5A95: 1, 0x06210773: 5, 0x38586BE1: 5}
 
 
 def consumable_rows(save):
@@ -36,6 +42,7 @@ def consumable_rows(save):
         item = r.item & 0xffffffff
         if item in CONSUMABLES and r.secondary & 0xffffffff == SLOTS['pocket'] and r.quantity >= 1:
             cap = limit(item, r.secondary)
+            if item in GAME_SEEN: cap = min(cap or GAME_SEEN[item], GAME_SEEN[item])
             if cap and cap > 0: out.append((r, CONSUMABLES[item], cap))
     return out
 

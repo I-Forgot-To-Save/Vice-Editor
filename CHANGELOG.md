@@ -1,4 +1,245 @@
 # Changelog
+## v1.20
+- **Unlocks & cheats is now an unlocks screen.** A banner shows "40 / 127 UNLOCKED" with a progress bar. The list
+  sits on the left; the panel shows the one you picked (category, name, UNLOCKED / LOCKED) or, when you pick several,
+  "3 SELECTED" with how many of them are unlocked. Unlock / Lock selected sit right there (only the one that applies
+  is enabled); Unlock everything shown and Unlock activity menus are at the bottom of the panel.
+- Your picks stay picked after Unlock / Lock (they used to clear).
+## v1.19
+- **Recent saves on the start screen.** The last five saves you opened are listed under Open save… (newest first;
+  files that are gone are skipped). Click one, or pick it with the controller, to open it through the usual ZIP picker.
+  The list lives in this PC's settings only.
+- **Bigger Overview numbers.** Cash, balances, unlocks, collections and the rest on the Overview cards use the same
+  large display numbers as Money & banking.
+## v1.18
+- **The new screens fit every style.** Checked Vehicles, Weapons, Wardrobe, Pocket & tools, Missions and Money in the
+  Cartoon, Poster, Pixel, Outline and Phone looks. Fixed a dark strip behind button groups inside the panels and a
+  cut-off More button in Pixel; status chips, count boxes, quick-add buttons, the plate badge and progress bars now
+  take each style's shape (rounded in Phone, outlined in Cartoon and Outline).
+## v1.17
+- **Money & banking reads at a glance.** Each balance is much bigger, with a bar showing how full it is against its
+  limit (a wallet at $8,572 of 20,000 is a bit under half). New +1K / +10K / +100K buttons on every card add to the
+  amount box (capped at the limit); nothing is written until you press Set, as before.
+## v1.16
+- **Missions is now a mission screen.** A banner shows "46 / 62 MISSIONS DONE" in large type with a progress bar.
+  The mission list (chapter, name, status) sits on the left; the picked mission opens in a panel with its chapter,
+  story / optional and order, its name, a DONE chip, and Mark done / Reset mission (only the one that applies is
+  enabled). Whole-chapter actions sit at the bottom of the panel.
+- The picked mission stays picked after Mark done / Reset (it used to deselect).
+## v1.15
+- **Player model is now a character-select screen.** A NOW PLAYING AS banner at the top shows who you load in as
+  in large type, with Play as Lucia / Play as Jason beside it. The personality list sits on the left; the picked one
+  opens in a panel with its group and ID, its name, a "TEST: the game may reset it or refuse the save" tag for
+  anyone who isn't Lucia or Jason, and the Use button. Typing a model name or ID is in the same panel.
+## v1.14
+- **Collectibles is now a collectibles screen.** The list stays on the left (with the found count under it); the
+  picked collectible opens in a panel with its category, its name in large type, a FOUND / NOT FOUND YET chip, when
+  it was found, where it is, and a full-width Go there button. Long internal names use a smaller size so they fit.
+## v1.13
+- **Pocket & tools is now a pocket screen.** Items stay in a big list on the left; the picked item opens in a panel
+  with "POCKET · STACK LIMIT 10", its name in large type, how many Lucia and Jason carry in big numbers, then Give
+  (amount, who, a full-width Give button). "Give max of everything shown" sits apart at the bottom of the panel.
+## v1.12
+- **Weapons is now an armoury screen.** Weapons are a big list on the left (who owns it and its name); the picked
+  weapon opens in a panel with a line like "JASON · 7 PARTS · 6 CHANGEABLE · VARIANTS 1/1", its name in large type,
+  its parts (taller rows), Replace with, and its named variants with Unlock and Camo & finish. Adding a weapon is its
+  own bar under the screen, since it isn't about the picked weapon.
+- The vehicle and weapon lists no longer show a stray sideways scrollbar.
+## v1.11
+- **Wardrobe is now a wardrobe screen.** Outfit slots are a big list on the left; the picked outfit opens in a panel
+  with its slot (and "WEARING NOW" when it is the active one) above its name in large type, its actions right under
+  the name (Wear this outfit, Rename, Save / Load outfit, Swap with, Copy over, More), then the clothing in it with
+  taller rows. Quick equip stays on the right with bigger result rows; "Wearing now" is larger at the top.
+## v1.10
+- **Vehicles is now a garage screen.** Your cars are a big list on the left (name and plate); the picked car opens in
+  a panel on the right with its name in large type, a licence-plate badge, where it is kept, its space, special
+  version and payload ID, then its sections: Licence plate, Turn it into another car, Parts fitted (taller rows so
+  every part box is readable) and Garage. The count under the list follows the filter.
+- The picked car stays picked after an edit (it used to deselect, so the panel emptied).
+## v1.09
+- **Focus mode: only the page.** F11, the controller's View / Share button, or "Focus mode" on the Themes page hides
+  the title bar, tabs, page list, toolbar and button hints so the page fills the window. "Show menus (F11)" next to
+  the page title (or the same keys) brings everything back. Changing section with L1 / R1 stays in focus mode.
+  (View / Share no longer opens a save: use Ctrl+O or Open save.)
+- **Easier to read.** New Text size option (Normal / Large / Extra large, default Large) on the Themes page, and
+  brighter secondary text in the menu looks.
+## v1.08
+- **Five new style families, not just colours** (57 looks in all, Save › Themes): Phone (rounded app screens, pill
+  tabs), Cartoon (light pastel, thick black outlines, pill buttons that press into a hard shadow), Poster (huge type,
+  outlined blocks), Pixel (monospace, chunky square edges) and Outline (hollow neon outlines that fill when picked),
+  five colours each. Each family has its own title lettering in the header and its own page titles.
+- **Pages re-laid out as game-menu blocks.** On every page, rows of small buttons are now wrapping groups of big
+  action tiles, and "caption + box + button" rows are full-width setting bars (caption in small capitals on the left,
+  the box stretched, the buttons on the right). Section titles get an accent bar. Nothing moved between pages and every
+  button does what it did.
+## v1.07
+- **Controller in the ZIP window.** The list is now one row per story save (its other files sit under it, greyed);
+  the D-pad steps from save to save instead of onto icons and PS5 files (which dropped the pick) and only leaves the
+  list past the last save. Cross opens, Square marks more saves (moving then keeps the marks), Circle cancels; the
+  window shows these buttons. Lists everywhere now hand the D-pad on only when they cannot move any further.
+- **Recolouring by character is easier to find and off by default for you.** It is the first option on the Themes
+  page ("Recolour to match who you play as"), and in the toolbar theme menu under the same name.
+## v1.06
+- **27 more looks, 32 in all.** Twenty new menu colours in four groups: Neon (Retro Wave, Bubblegum, Arcade, Toxic,
+  Neon Coast, Electric Blue, Aqua), Heat (Lava, Citrus, Gold, Coral, Cherry, Rose Gold), Night (Police Lights,
+  Monochrome, Ice, Midnight Teal) and Nature (Lime, Swamp, Palm Night); plus two light classic themes, Beach Day and
+  Concrete. The Themes page and the toolbar's theme menu are grouped the same way (the menu has one sub-menu per
+  group and a shortcut to the Themes page). Every new colour works out its own header bands, selection tint and a
+  readable button-text colour from its accent.
+## v1.05
+- **Themes page** (Save › Themes): every look as a big preview card, reachable with the controller alone (L1 / R1 to
+  the Save tab, L2 / R2 to Themes, D-pad to a card, Cross / A to use it). Menu looks and classic looks are grouped;
+  the one in use is marked IN USE. The accent and 3D page-turn options are here too and stay in step with the
+  toolbar's theme menu.
+## v1.04
+- **Opening a ZIP shows what is inside it first.** Every file is listed under its save folder with what it is
+  (story save, its wrapped copy, save icon, PS5 details…), and each story save shows when it was saved in game.
+  Pick the save to open (Ctrl / Shift for more, or "Open all"). Only what you pick is loaded, so opening is quicker;
+  saving still writes the whole ZIP and copies every other file over unchanged. The same goes for save folders and
+  dropping a ZIP on the window; the Saves panel opens just the slot you click.
+- **Controller: sub-tabs.** On a tab strip inside a page (Lucia / Jason, Missions / Story-flow unlocks, Checking /
+  Savings…) Left and Right switch tabs; past the last tab they move on as usual.
+## v1.03
+- **Controller moves like a game menu now.** The D-pad and left stick go to the nearest control in that direction
+  on screen (before, "down" walked along the row in the code's tab order). Left and Right always move, even out of
+  dropdowns and text boxes; press the bottom button on a dropdown to open its list. Left from a page reaches the page
+  list on the left; the bottom button there opens that page.
+- **Controls follow the device you use.** With two pads connected (say a DualSense and an Xbox pad), whichever one
+  you press takes over and the prompts show its buttons. Pads plugged in while the editor runs are picked up, and a
+  click, scroll or key press switches the prompts back to keyboard & mouse. Nintendo pads are read by button
+  position, so the bottom button always selects.
+- Fixed: an Xbox Wireless Controller was shown with PlayStation icons (the old PS4 pad has a similar name).
+## v1.02
+- **Controller support.** Plug in a PlayStation, Xbox, Switch Pro or other pad and drive the editor with it:
+  L1 / R1 (LB / RB) change section, L2 / R2 (LT / RT) change page, the D-pad or left stick moves between controls,
+  Left / Right steps through a dropdown's choices, Cross / A presses, Circle / B backs out of popups and dialogs,
+  Square / X undoes, Triangle / Y searches, Options / Menu opens Export, the right stick scrolls. The prompts at the
+  bottom and the tab ends show your pad's own buttons (drawn shapes, no logos) and switch back to keys when you type.
+  The pad is only read while the editor is the window in front. Ctrl+PgUp / Ctrl+PgDn change page from the keyboard.
+- **Menu themes:** Vice Menu now comes in five colours (Pink, Ocean, Sunset, Mint, Noir) in the theme menu.
+- **The pages themselves** now match the menu look: flat input bars with a pink focus edge, white selected tabs,
+  tables with pink selected rows and roomier rows, square checkboxes, flat notices, a loud white focus on buttons.
+## v1.01
+- **New look: Vice Menu** (now the default). Styled after the game's own pause menus: a big italic title over sunset
+  bands, section tabs across the top (Q / E move between them), the section's pages in the left list with a solid
+  pink selection, flat panels with a pink top edge, and key prompts at the bottom right. Every page and button is where
+  it was. The older themes are still in the theme menu and bring back the classic sidebar.
+## v1.00
+- **Take off items worn outside the outfit** (Outfits): some pieces stay on a character outside the outfit (shades,
+  hats, a vest showing in the wrong colour). This takes them off by clearing only their worn mark, the edit Save Garage
+  tested on PS5 (shades came off and stayed off after the game saved again).
+## v0.99
+- **Camo & finish** (Weapons): swap the camo or metal finish fitted on a gun for another one the game itself has put
+  on that gun (15 guns have a choice). The game keeps exactly one camo and one finish per gun, so only that one entry
+  changes; nothing is added.
+## v0.98
+- **Game save spots** (World › Position): load in at one of 28 places where the game itself loaded a player in
+  (positions from game-written saves, listed by Save Garage), across Vice City, the Keys, Port Gellhorn and more.
+  Both copies of the position are set, as with Apply position.
+## v0.97
+- **Lucia's story hair** (Outfits): gives Lucia one of the hairstyles the story uses that no barber sells (Chapter 2
+  waves, Long braid, Curly side ponytail, Sleek high ponytail; all four tried on PS5 by Save Garage), optionally with
+  her dark story hair colour. Only the hair entries of her looks change.
+## v0.96
+- **Remove tracker** (Vehicles): takes a car's tracker out so a mod shop services it ("won't service stolen vehicles
+  with advanced trackers"). Removes the tracker part from the car's record and the tracker row under the car, nothing
+  else (tested on PS5 by Save Garage users).
+## v0.95
+- **Fix: Raul won't call Lucia** (Missions): the Chapter 4 softlock after Heavy Lifting. Moves the one story step that
+  is wrongly marked finished back to waiting; then load, switch to Lucia and walk around for 2-3 minutes. Only offered
+  when the save is really stuck (fix shared on r/RockstarSupport, reported working on PS5 by two players).
+## v0.94
+- **Cheats before the ending** (Quick cheats): a switch that lets the cheats you have unlocked work before the story
+  ends. The game keeps an unlocked cheat at the same state before and after the ending; what changes at the ending is
+  the story-complete marker. The switch sets only that marker's unlocked bit (the edit Save Garage offers), and pressing
+  it again turns it back off exactly as it was.
+## v0.93
+- **Win Hit 'n' Run VC** (Completion): wins all nine Vice City street races the way the game records it, matched to a
+  game save where a player won all nine: each race's won/played rows, the VC group counters (9 / 9 unique wins), the
+  Unique races won checklist line, the race results the game keeps (finished, 3rd, 2nd and 1st for each of the ten
+  race records) and the eight best-finish entries. Needs the series to be open in the save (the story opens it).
+## v0.92
+- **Basketball hoops**: scoring a hoop now keeps the basketball page consistent, as in every game save: Shots and
+  Jump shots are raised to at least the hoops scored, a best streak of 0 becomes 1, and with all 100 scored the
+  Eris challenge is ticked. Real higher counts are kept.
+## v0.91
+- **More names**: 2,360 social posts, news headlines and accounts, plus 235 places, radio and phone texts, now show
+  their on-screen text wherever the save lists them (Save Garage's text table, the game's own text).
+## v0.90
+- **Shared vehicles**: a code holding an aircraft or a boat goes only into a storage that already holds one (the game
+  parks aircraft only in its exclusive storage; they don't spawn from a car garage). Car codes are unchanged.
+## v0.89
+- **Discover all shops & places** (World › Map): finishes the 28 map categories of shops and places (delis, kiosks,
+  convenience stores, gas stations, bars, banks, Pay 'n' Spray, gyms, barbers, tattoo parlors...) the way the game
+  ends a category when you have found every location: its progress record goes and its name joins the discovered
+  list (the game's own rule, 10/10 in our sample's two snapshots).
+## v0.88
+- **Max all** (Character condition) also raises the skills to 99 and the special ability meter to 100 for the
+  characters picked. The game keeps 99 skills (seen through many game saves) and writes 100 for the meter itself.
+  Higher values are kept.
+## v0.87
+- **Fill up** now also tops up the Driip Vape (3), Joint (1) and both Manifesticks (5) a character carries: the most the
+  game itself has written on a carried item. Items a character doesn't carry are not added.
+- **Plates**: the part after the state emblem now needs 3 characters. A plate whose last position is blank is read by
+  the game as no plate, and it shows the car's registered plate instead (found by Save Garage). Typing 4-6 characters
+  without a space now puts the last 3 after the emblem ("ABCD" -> "A    BCD").
+## v0.86
+- **Stunts**: the 130th stunt jump (it is in every save; the list had 129), so *Every stunt* now completes all 130 jumps
+  and 397 stunts in all. When a whole type is done, the per-county counts on the game's Progress › Stunts page (stunt
+  jumps and under-the-bridge flights, five counties each) are set to their totals, so they add up as the game's do.
+- **Unlock all clothing** leaves out the 193 garments the story gives you (Chapters 2-5): given early they can softlock
+  the mission Bird in the Hand (found by Save Garage). They still show once the story gives them.
+## v0.85
+- **619 more collectibles named and grouped** on the Collectibles page: Gold doubloons (99), Meteorites (303), Ahol
+  street art (112), N.S. del Ocio doubloons, Scan targets (underwater / WAiNK), Magazines, Library books and Watches.
+  No collectible in the card table is left unnamed.
+- Marking a gold doubloon or meteorite found also raises the collectibles counter by one each, as the game does when
+  you pick one up. The pieces are not put in your pockets.
+## v0.84
+- **Jason's strength stops at level 4** (save level 3). A level 5 written by an editor was reported stuck in game (low
+  muscle, gym bugs, no way back down), and no game save shows it. Lucia still goes to 5. Max all follows this.
+- **Map reveal marks regions visited**, as the game does when you drive through them. Revealing the map alone did not
+  give the map trophy; the visits are what it checks. **All but one region** (World page) keeps one region the map
+  hasn't uncovered yet (Saint Attaway Islands first) for the game: drive in and the game finishes the map and awards
+  the trophy itself. All 52 regions now have their names.
+## v0.83
+- **Criminal profile**: Max all now sets it to +4, Professional (the best profile). +4 and about -25 (Hardened) were
+  read on a PS5 (Save Garage 1.50 notes); in that test Jason showed Professional but Lucia kept her profile, which the
+  story seems to hold. The row's note names the profiles.
+## v0.82
+- **Unlock activity menus** (Unlocks page): arcade games, race series, race challenges and drone venue fees in one go.
+- **Unlock all** and **Unlock everything shown** now leave alone the entries the story sets itself (every story-flow
+  entry such as Streetart 1010, plus Ambrosia / other racing, Hamlet BMX stunt run, Waning Sands challenge). Setting
+  one early can keep its task from starting: Streetart 1010 set early likely stops the 1010 murals task (Southside
+  Storage). "Unlock selected" still sets one if you pick it.
+## v0.81
+- **6,014 item and 4,586 garment names from the game's own text** (its item database: e.g. "Retro Zipped
+  Windbreaker (Earthy Green)", "Flexor Red Dot"), as listed by Save Garage. Wardrobe, outfits, items and weapons
+  show them where the editor had no name or only a derived one. Names the editor already had are kept.
+## v0.80
+- **Robberies…** (Completion page): mark banks + payday loan stores, smash 'n' grabs (jewelry, pawn) or stick-ups
+  (liquor, convenience) fully hit. Each location gets the flags the game writes (banks and payday stores also
+  registers + safe), and the per-type counters, checklist lines (Bank jobs, Payday loan jobs, Smash 'n' grabs,
+  Stick-ups), their percentages and the locations-hit total move with it. Dutch Courage is now a liquor store (14).
+- Completing those four checklist rows now flags the locations instead of only raising the counter.
+## v0.79
+- **Grant garages**: adds the two garages the story gives, **Del Rio Boulevard Garage** (Vanessa's quest; owned in a
+  game-made save, same records) and **Southside Storage** (the 1010 murals reward). A save with Southside Storage
+  "unlocked" but no garage record (tester report: murals 5/5, garage stays locked) shows it as *unlocked only*;
+  granting adds the property, container and parking rows. Garages now use their in-game names (Shore Court Garage,
+  Mitchel Auto Center, 7th Ave Garage, Vela Rota Drive Garage, Persistence Road Garage, Wyatt Motors, Bonita Court
+  Garage, Atlantic Court Garage).
+- The "unlock lists differ in length" message now names the block and both counts.
+## v0.78
+- **Stunts** (Completion › Stunts…): see stunt jumps, base jumps and under-the-bridge/knife flights done and found.
+  *Finish found stunts* completes the ones you have found (the state the game writes); *Every stunt* finds and
+  completes all 396. Each stunt's found / completed / times rows, the per-type counters, the stunts total, the 100%
+  percentage, the found counters and the map discovery bits all move together (rules checked on 131 game snapshots).
+  The 100% checklist's Stunts row now uses this instead of changing the counter alone.
+- **Super Jump**: the 62nd cheat (unlock id 0x5469bc9c, in every game save) can now be unlocked like the other 61.
+- **Relationship**: the Jason & Lucia score is capped at the story's own limit (relationshipScriptCap: 69 early on,
+  100 later); "Max all" for both characters raises it to that cap, level 3 at 95+, and clears the locked/disabled
+  flags (Save Garage's PS5-tested override). Level never goes above 3, the most any game save holds.
 ## v0.77
 - **Cleaner layout**: the toolbar is one row (Save and Export on the right); the page title, file details and
   "unexported changes" share one line under it, with the page name as a large title. Name a save by typing in the

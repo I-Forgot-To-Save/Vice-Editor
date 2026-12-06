@@ -136,3 +136,46 @@ save is never changed.
 - v0.40 vehicle swap to tanks, aircraft, boats and service vehicles changes only the model id of a stored car. Whether the game spawns a non-road vehicle from a garage or Scooter Bros is unknown (a tool-made Rhino Tank sits in a garage in `(2).zip`, origin and in-game result unknown). Modifications fitted for the old car stay on the record.
 - v0.40 ammo: 7 of the 32 ammo types have no known name ("Ammo item XXXXXXXX"); some have a cap of 1 and may be mission items.
 - v0.40 outfits: clothing ids come from a catalogue shared with every NPC; pieces made for other bodies may be ignored, look broken or be removed by the game. Piece types are taken from the game's kit data and match the game for ~97% of pieces seen. The worn clothing (CABBE057) is not edited: an edit to the outfit being worn shows once it is re-selected in the wardrobe, if at all.
+
+### v0.78
+- Stunts › Every stunt: no game save holds a whole stunt type done, so a full set is unproven. Map discovery bits are
+  set in the stunt records the save already has; a stunt type you have never started has no record and keeps its
+  found counter. The stunt-jump record has 130 bits for 129 known stunt rows, so "found" can read 130.
+- Under-the-bridge and knife flights cannot be told apart in the save; newly done ones count as under-the-bridge
+  until its 202 are full.
+- Relationship max clears relationshipLocked/Disabled; Save Garage reports it holds until the final mission is replayed.
+- Southside Storage (v0.79): its records come from another player's game-written saves (listed by Save Garage),
+  not from ours; same shape as every other garage. Granting it does not complete the 1010 murals task itself.
+- Robberies (v0.80): vaults (VAULTS HIT) and fast food joints are not written; Smash 'n' grabs reads 35 of 34
+  after Everything (jewelry 20 + pawn 15; which one the game leaves out is unknown). Convenience counters move by
+  what was newly flagged (the game's count runs 1-2 above our 71 known stores).
+- Story-flow unlocks (v0.82): setting an unlock_flow_ entry by hand ahead of the story can keep that task from
+  starting (likely seen with Streetart 1010 and the 1010 murals). Bulk unlocks skip them.
+- Criminal profile (v0.83): +4 read as Professional for Jason on a PS5; Lucia kept Irredeemable in that test (the
+  story seems to hold hers).
+- Map visits (v0.84): marking regions visited is from game saves and a PS5 report (Save Garage); whether the game
+  awards the map trophy on load or only on entering the region left is not confirmed for our edit.
+- Collectibles (v0.85): doubloons/meteorites marked found are not added to the pockets (no game stack that large
+  seen); the Ahol map category is not completed; meteorite BB37D528 (listed twice) is left as it is.
+
+## Cheats before the ending (v0.94)
+- Not yet confirmed on a console with our build. It sets bit 2 of the story-complete marker (Save Garage's edit). If the
+  cheats still don't appear, the next thing to try is the full value the game writes at the ending (15).
+- The marker is shared, so menus meant for after the story may also show.
+- Using a cheat turns off trophies and saving for that play session (the game's own rule).
+
+## Raul's call fix and tracker removal (v0.95, v0.96)
+- Raul's call fix: reported working on PS5 by two players; no stuck save of ours to try it on.
+- Tracker removal: tested on PS5 by Save Garage users; not yet with our build.
+
+## Interface (v1.01 - v1.20)
+
+- Controller support needs the optional `pygame` package (in requirements.txt); without it the editor runs with
+  mouse and keyboard only. Pad navigation was tested with simulated button presses only; other
+  pads use generic button names.
+- Focus mode (F11 / View) hides the menus until you press F11 / View again or click **Show menus**; the setting is
+  not remembered between runs.
+- Styles use fonts that come with Windows 10/11 (Impact, Segoe UI, Bahnschrift, Cascadia Mono); elsewhere Qt picks a
+  similar font, and the bigger headings may wrap differently.
+- Collections, Stats, Challenges, Completion, Scooter Bros, Save slots and World & location keep the older layout
+  (list plus buttons) rather than the list-and-panel screens.

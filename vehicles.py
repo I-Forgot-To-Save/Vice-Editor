@@ -67,14 +67,23 @@ def plate_layout(text):
     if len(parts) == 2 and all(1 <= len(p) <= 3 for p in parts):
         return parts[0].ljust(3) + '  ' + parts[1].ljust(3)
     if len(parts) == 1 and 3 < len(parts[0]) <= 6 and t == parts[0]:
-        return parts[0][:3] + '  ' + parts[0][3:].ljust(3)
+        # v0.87: the last 3 go right of the emblem, so the plate's last position is never blank ('ABCD' -> 'A    BCD')
+        return parts[0][:-3].ljust(3) + '  ' + parts[0][-3:]
     return t
 
 
-def set_plate(save, payload_id, text):
+def plate_bytes(text):
     text = plate_layout(text)
     if not PLATE.match(text) or not text.strip(): raise ValueError('Plates use 1–8 characters: A–Z, 0–9 and spaces (not only spaces)')
-    new = text.ljust(8).encode('ascii')
+    # v0.87: a plate whose last position is blank is read by the game as no plate: it shows the car's registered one
+    # (Save Garage 1.50 notes). So the part after the emblem needs 3 characters.
+    if len(text) < 8 or text[7] == ' ':
+        raise ValueError('The part after the emblem needs 3 characters (e.g. "AB CDE" or "ABCDEF"), or the game keeps the registered plate')
+    return text.encode('ascii')
+
+
+def set_plate(save, payload_id, text):
+    new = plate_bytes(text)
     obj = save.block(PAYLOAD_BLOCK)
     rows = [r for r in _rows(obj) if r[P_ID] & 0xffffffff == payload_id]
     if len(rows) != 1: raise ValueError('Vehicle payload not found')

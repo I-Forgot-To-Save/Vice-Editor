@@ -14,6 +14,7 @@ UNLOCKS = (
     'unlock_cheat_player_grenades',
     'unlock_cheat_player_heat',
     'unlock_cheat_player_invincible_fall',
+    'unlock_cheat_player_jump_super',  # v0.78: Super Jump, 0x5469bc9c (state 0 in 131/131 game snapshots)
     'unlock_cheat_player_special_infinite',
     'unlock_cheat_player_ultra_force',
     'unlock_cheat_player_wanted',

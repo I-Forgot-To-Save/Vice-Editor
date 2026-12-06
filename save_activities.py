@@ -111,6 +111,24 @@ def basketball_report(save):
     return '\n'.join(['Basketball hoops', 'The completion checklist target is 90 of 100 hoops.', '', *discrepancies, *details])
 
 
+def _follow_scoring(lookup, stat_obj, scored):
+    """v0.92: the basketball page's own stats follow the hoops scored. In every game-written save Shots = Jump shots +
+    Layups, Shots >= hoops scored and the best streak is >= 1 once a shot is made (Save Garage 1.49 notes, checked on
+    ours). So Shots and Jump shots are raised by the same amount to the hoops scored, a streak of 0 becomes 1, and with
+    all 100 scored the Eris challenge flag is set. Never lowered; a missing row is skipped."""
+    def row(stat, item):
+        try: return _row(lookup, stat, item)
+        except Exception: return None
+    shots, jump = row('timesscored', 'basketball'), row('timesscored', 'basketballshot')
+    if shots and jump and type(shots['value']) is int and type(jump['value']) is int and shots['value'] < scored:
+        up = scored - shots['value']
+        _set(stat_obj, shots, shots['value'] + up); _set(stat_obj, jump, jump['value'] + up)
+    streak = row('streakbest', 'basketballscore')
+    if streak and streak['value'] == 0 and type(streak['value']) is int: _set(stat_obj, streak, 1)
+    eris = row('challengescompleted', 'basketball')
+    if scored >= 100 and eris and eris['value'] is False: _set(stat_obj, eris, True)
+
+
 def score_basketball_hoop(save, number):
     """Stage one scored hoop after checking the save's existing basketball records."""
     if type(number) is not int or not 0 <= number < 100:
@@ -171,6 +189,7 @@ def score_basketball_hoop(save, number):
         raise ValueError('Unexpected overall checklist percentage.')
     weight = next(row.weight for row in completion.report(save)['rows'] if row.key == 'basketball')
     _set(stat_obj, overall, min(100.0, overall['value'] + (new_percent - old_percent) * weight / 100))
+    _follow_scoring(lookup, stat_obj, count + 1)
 
     blocks = {stats.STATS_BLOCK: stat_obj, collectibles.BLOCK: world}
     challenge_obj = save.block(challenges.BLOCK)

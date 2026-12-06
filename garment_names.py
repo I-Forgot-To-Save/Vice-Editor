@@ -8,6 +8,10 @@ try:
     from garment_names_data import GARMENTS
 except ImportError:  # data not generated yet
     GARMENTS = {}
+try:
+    from game_item_names_data import GARMENTS as _GAME
+except ImportError:
+    _GAME = {}
 
 # family prefix -> noun; the rest of the family word becomes the describing word ("pantscargo" -> "Cargo pants")
 _NOUNS = (
@@ -58,6 +62,9 @@ def pretty(cid):
         return None
     family, body, style, colour = m.groups()
     who = 'Lucia' if body == 'f' else 'Jason'
+    game = _GAME.get(cid & 0xffffffff)   # v0.81: the game's own name wins over the derived wording
+    if game:
+        return f'{game} · {who}'
     return f'{family_text(family)} · {who} · style {int(style)}, colour {int(colour)}'
 
 

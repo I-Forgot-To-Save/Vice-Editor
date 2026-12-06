@@ -1,7 +1,8 @@
 """v0.65: bulk edits for the Character condition page (per character: max all / push past max).
 
 max_all  -> every editable field to its normal maximum (health, armour, armour capacity, fitness levels, the four
-            capacity bars). Criminal profile is left alone (it has no "best" end).
+            capacity bars). v0.83: criminal profile to +4 (Professional, the best profile; read on a PS5, Save Garage
+            1.50 notes; Lucia's can stay as the story holds it).
 past_max -> health / armour / armour capacity to PAST_MAX (past the game's 240 / 150), fitness and capacity bars to
             their maximum (those have no extended range), and every pocket item the character already carries to
             POCKET_PAST (999). Items they do not carry are not added (story items can confuse missions).
@@ -12,7 +13,7 @@ import item_add
 
 PAST_MAX = 1000.0
 POCKET_PAST = 999
-_SKIP = {'criminal_profile'}
+_SKIP = set()   # v0.83: criminal profile included (+4 = Professional)
 _EXTENDABLE = {'health', 'armor', 'armor_capacity'}
 
 

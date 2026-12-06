@@ -139,7 +139,7 @@ def set_flow_unlock(save, h, value):
     if value not in FLOW_STATES: raise ValueError(f'Use one of the values the game writes: {FLOW_STATES}')
     for blk in (unlocks.UNLOCKED, unlocks.KNOWN):
         obj = save.block(blk); ids, sts = unlocks._pairs(obj, blk, mutable=True)
-        if len(ids) != len(sts): raise ValueError('Unlock id and state lists differ in length; refusing to edit')
+        if len(ids) != len(sts): raise ValueError(f'Unlock lists in block {blk:08X} differ in length ({len(ids)} ids, {len(sts)} states); refusing to edit. Was this save edited by another tool or an editor older than v0.65?')
         for i, x in enumerate(ids):
             if x & 0xffffffff == h:
                 if sts[i] == value: return False
