@@ -1,12 +1,36 @@
-VICE SAVE EDITOR v1.20 - WHAT IT CAN DO
+VICE SAVE EDITOR v1.48 - WHAT IT CAN DO
 Created by iforgottosave. Unofficial, offline story-mode editor for decrypted GTA VI saves.
 =====================================================================================================
 
-NEW IN v0.78 - v1.20
+NEW IN v1.36 - v1.48
+- Questions appear as cards inside the window (Enter = yes, Esc = no, controller confirm/back), not pop-ups.
+- Inventory: list + panel with the item, how many, where it is kept and a New amount box.
+- Plain words for slots and ammo (Safehouse storage, SMG ammo) in Review, Goals and Inventory.
+- Controller works inside every overlay: the D-pad moves between buttons, the stick scrolls.
+- Search (Y / Ctrl+K) also finds actions: the tour, Backups, the 100% checklist, Review, Goals, Is it ready?
+- Is it ready?: the Export checks as PASS / CHECK / FAIL cards before you export; nothing is written.
+  It also names edits nobody has tried on a console yet, including balances above the PS5-tested amounts,
+  condition values past the normal maximum and the untested steps of a goal (v1.48).
+- Character condition › Repair body (v1.48): fixes a body stuck by an older strength edit (Is it ready? warns).
+- Vehicles › Call in with the phone (v1.48): adds a garage car that brings an aircraft or military vehicle when called
+  (needs a game-written record of it; call it outside, keep the garage door shut). 17 more models, Wheelchair marked
+  "might crash game".
+- Compare saves shows every difference as a before → after card.
+- Opens in about half a second; the top bar and Collectibles list fit in every look.
+- Plates: only cars whose plate the game keeps (parked in a garage spot, real plate) can be changed; others say why.
+
+NEW IN v0.78 - v1.29
+- Live 100% checklist in the header: what is left, worth most first, with Go to buttons.
+- Update check (opt-in, never downloads; greyed out until a public address is set).
+- Crash recovery: staged edits are kept and offered back on the start screen after a crash.
+- Save › Backups: every backup, checked; restore to a new file or open a copy.
+- Review changes: before → after cards for every change, plus the list of edits you made.
+- Overview › Goals: Ready to play / Everything found / 100% push, with a preview of each step first.
+- First-run tour (three cards); Themes > Show the tour brings it back.
 - Save › Themes: 57 looks: the pause menu in 25 colours plus Phone, Cartoon, Poster, Pixel and Outline styles.
-- Vehicles, Wardrobe, Weapons, Pocket & tools, Collectibles, Player model, Missions and Unlocks are game-style screens: big list left, the picked item's panel right.
+- Vehicles, Wardrobe, Weapons, Pocket & tools, Collectibles, Collections, Challenges, Stats, Completion, Scooter Bros, Save slots, World & location, Player model, Missions and Unlocks are game-style screens: big list left, the picked item's panel right.
 - Money cards: big balances, a fill bar against the limit, +1K / +10K / +100K quick-add.
-- Start screen lists the last five saves you opened.
+- Start screen lists the last five saves you opened; focus mode and the last page are remembered.
 - Focus mode (F11 / View button): only the page; Text size option (Normal / Large / Extra large).
 - Pages laid out as game-menu blocks: action tiles and full-width setting bars.
 - Opening a ZIP lists its files first; only the saves you pick are loaded.
@@ -271,8 +295,11 @@ GAME DATA (Advanced › Game data)
 
 
 INTERFACE
-- Five themes, accent colour that follows the active character, 3D page turns.
-- Ctrl+K: jump to any page. Ctrl+Space: the Deck (all pages on a 3D ring).
+- Game-menu look: tabs across the top, big list + detail panel screens, key / button prompts at the bottom.
+- 57 looks in six styles (Pause menu, Phone, Cartoon, Poster, Pixel, Outline); Text size Normal / Large / Extra large.
+- Focus mode (F11 / controller View): only the page. Controller support with your pad's own button icons.
+- Ctrl+K: search pages and everything in the save. Ctrl+Space: the Deck (all pages on a 3D ring).
+- Runs on Windows, macOS and Linux (Python 3.10+), or as a ready-to-run Windows app.
 - Undo / Redo for every edit; the editor warns before closing with unexported changes.
 - If the editor ever freezes for 20 seconds, the console window shows where it was stuck - copy that
   text when reporting a problem.
@@ -294,7 +321,7 @@ Outputs are always new files; the input is never changed.
 
 
 NOT POSSIBLE YET
-- Completing or resetting missions: the save's mission-completion state has not been found yet.
+- Each mission's own story changes: Missions marks a mission done or active, but not every unlock playing it gives.
 - Adding brand-new cars: a car's parts are rolled at random by the game, so they cannot be made from
   game data alone.
 - Character condition: health, existing armor, and criminal profile progress are mapped.

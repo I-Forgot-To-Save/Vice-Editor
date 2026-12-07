@@ -1,5 +1,211 @@
 # Changelog
+## v1.48
+- **Repair body (Character condition).** Strength edits from older editors (ours before v1.48 among them) could leave
+  the body value out of step with strength and weight; the game keeps it, so the character stops gaining or losing
+  muscle and fat. Is it ready? now warns about it, and Repair body writes 4 x strength + weight from the save's own
+  levels. One of our older samples had it on both characters, in saves the game had written again since.
+- **Edited saves are dated now.** The game's Continue loads the save with the newest time in its header. Exports kept
+  the original save's time, so the game took an edited save as older than anything it had saved since, and the next
+  autosave could pass it by (found by Save Garage, 1.52.0). An edited slot now gets the time of the export; an
+  unedited one stays byte for byte.
+- **More edits confirmed by players on a PS5** (Save Garage's tests, same method): shooting-range gold, Lucia's
+  story hair, the 1010 x Grotti re-offer; Is it ready? no longer lists them as untested.
+- **Call in with the phone (Vehicles).** Adds a car beside one parked in your garage (same model, next free space)
+  that brings an aircraft or military vehicle when you call it with the phone; the app shows it under the car's name
+  and your car stays as it is. This needs a record the game wrote for
+  that vehicle, from this file or another decrypted save. Call it outside in an open area, and don't open the garage
+  door where it's parked: it can clip and explode. Save Garage players confirmed it on a PS5 for helicopters, planes,
+  military vehicles and tanks. Ours has the same shape; its preset and serial come from the road car.
+- **17 more vehicles** the game has outside the collections, now in the model list and the game database: Wheelchair
+  (marked "might crash game": one called this way crashed a player's game), Police Maverick, Dorado, Double-T,
+  Vigero ZX Convertible, Marshall, Pulsebike, D7700, '95 Bison, two Ambulances, Bombora, Hemming, two inflatables,
+  Spreader and Voyager.
+- **Plates stick on more cars.** Some car records hold a fixed plate part (768 known from the game data). The game
+  shows that part's plate and writes it back over any plate you set, which is why some plate edits did nothing in
+  the game. Setting a plate now takes the part out, as Save Garage tested on a PS5 Pro (6 Dec 2026). Insert vehicle
+  does the same, so an added car shows its NEW1 plate and can be renamed.
+- **Strength edits no longer flatten the body.** The game keeps one body value, 4 x strength + weight, and never
+  works it out again. Changing strength used to reset the weight part to 0 (always at the top level), which can leave
+  a character unable to gain or lose muscle or fat (found by Save Garage, Dec 2026). The weight part is now kept.
+- **Untested amounts count as untested.** Checking above $1,985,000 or savings above $2,000,000 (the most seen
+  working on a PS5), and condition values past the normal maximum (Extended limits), now show in Is it ready? as
+  not tried on a console.
+- **Goals are as sure as their weakest step.** Ready to Play and 100% Push name their untested steps (Fill up,
+  Complete checklist); Everything Found lists its collections and collectibles steps.
+## v1.47
+- **Is it ready? says which edits are untested.** A new row, Tested in the game?, lists the edits you made that
+  nobody has tried on a console yet, so you can test those one at a time on a save you can lose. Edits another
+  editor has confirmed on a PS5 with the same method (plates on parked cars, cheats, the clock, the map and more)
+  are not listed.
+
+## v1.46
+- **The editor says where the game won't keep an edit** (from Save Garage's PS5 tests):
+  - Max all mentions that Lucia's criminal profile may stay as the story set it, and that armour only shows
+    while a vest is worn.
+  - "Don't Touch My Deck" is no longer set: raising the card-set count without the cards didn't award it on a PS5.
+    Marking trading cards found says the game does not give you the cards.
+  - Go there (Collectibles) warns that a spot on a roof, upper floor or bridge can load you underneath it.
+  - Setting a story-flow unlock says that, ahead of the story, it can keep that task from starting.
+
+## v1.45
+- **Plates that don't change in the game.** The game only keeps a new plate on a car parked in a garage spot whose
+  record already holds a real plate. On personal and edition cars, on cars it still keeps as street cars, and on
+  cars showing the stand-in plate BOB RU, it puts its own plate back. The editor used to change those anyway, so
+  the edit seemed to do nothing. Those cars now say why under New plate, and Apply is greyed out. Apply to all plates
+  skips them and says how many it skipped. (Rule from Save Garage's PS5 test, title update 930.087.001.)
+- **No boats or aircraft in a car garage.** Change model no longer turns a garage car into a boat, jet or helicopter:
+  the game doesn't deliver those from a car garage. It still works for a vehicle stored where the game already
+  parks that kind.
+- **Adding a car** asks where to put it inside the window (it was a pop-up) and says the game gives an added car a
+  plate of its own.
+- Tests: the full suite had fallen behind the program (an old rule against the Backups page, a stub test five
+  screens out of date, controller tests that changed result with a pad plugged in); all brought up to date.
+
+## v1.44
+- **Top bar fits in every look.** In the chunky Cartoon looks "Open save…", "Saves" and "Save" lost their first
+  letters; the buttons now keep their full text and the save picker gives way instead.
+- **Collectibles list shows names.** Every row read "Unnamed discoveries" because the name column was squeezed out;
+  the list now shows the collectible's name (category and date are in the panel beside it).
+
+## v1.43
+- **Starts about four times faster.** The window now appears in about half a second instead of 1.7 s: controller
+  support loads just after the window has drawn, and the update check's network code loads only when it is used.
+
+## v1.42
+- **Compare saves shows cards.** Compare saves › What changed? now asks in the window which save to compare with
+  (the other save in this file, or another file) and shows every difference as a before → after card, the same
+  way as Review changes: this save with your edits on the left, the other on the right.
+- Ammo names: SMG and MG ammo instead of "Smg" / "Mg"; a type one save doesn't have shows "none → 200".
+
+## v1.41
+- **Is it ready?** Export › Is it ready?, the Overview button or search runs the same checks Export uses and shows
+  them as cards: PASS / CHECK / FAIL for the side-by-side lists (the cheat-list problem behind earlier corruption),
+  rebuilding and reopening, inventory room (out of 4,095), capacity copies and the console copy in chives.dat. The
+  title says Ready to export, Ready with warnings or Not ready; **Export now…** opens the Export menu. Nothing is
+  written. Differences the game itself wrote are shown as INFO, not as a warning.
+
+## v1.40
+- **Search finds things to do.** The search palette (Ctrl+K, or Y / Triangle) now lists actions next to pages: the
+  100% checklist, Review changes, each Goal (opens its preview), Backups and Show the tour. Type "goal",
+  "checklist" or "tour" and press Enter.
+
+## v1.39
+- **Controller in the overlays.** In the 100% checklist, Review changes and the tour, the D-pad moves between the
+  overlay's own buttons (it never wanders to the page behind), confirm presses the highlighted one (so **Go to**
+  works from the pad), back closes, and the right stick scrolls long lists.
+
+## v1.38
+- **Plain words instead of codes.** Review changes, Fill up and the Inventory panel now say "Lucia · Pistol ammo" and
+  "Kept in: Safehouse storage" instead of "group 0 pistol" and "D140C7B7 slotid_safehouse_storage". Codes the editor
+  has no name for are still shown as they are, so nothing is hidden.
+
+## v1.37
+- **Inventory is a game screen.** The list shows who owns each thing, its in-game name and the amount. Pick one and
+  the panel on the right shows its name big, the amount big, where it is kept and its code name, with New amount and
+  Set amount underneath. The item stays picked after you change it. Technical columns still brings the codes back
+  into the list.
+
+## v1.36
+- **No more pop-up boxes.** Every question, notice and error now appears as a card over the editor window in the
+  same style as the rest of the menus. Enter or the controller's confirm button answers Yes, Esc or back answers No.
+  Long reports scroll inside the card. The Stunts and Robberies pickers use the same cards.
+- Fixed: temporary copies (opening a backup, screenshot runs) no longer push real saves off the Recent saves list.
+
+## v1.35
+- **Live 100% checklist.** A button in the header always shows where the open save stands ("100% · 37.5% · 34
+  LEFT") and updates as you edit. Click it for the full checklist: every requirement with how far along it is, the
+  unfinished ones first, ordered by how much of the 100% each is still worth, and a **Go to** button that opens the
+  page that fixes it (Missions, Challenges, Collections or Completion). Esc or back closes it.
+
+## v1.34
+- **Update check (off until set up).** Themes › Options can check for a new version when the editor starts, or on
+  demand. It only reads a tiny version file and shows the answer in the status bar, with an **Open the download page**
+  button when there is something new. It never downloads or installs anything. It stays greyed out until a public
+  address for the version file is chosen.
+- **Builder:** `Make builds.bat --publish` also puts the apps on a GitHub Release (in the private build repo) with
+  the version file the update check reads.
+
+## v1.33
+- **Edits survive a crash.** Two seconds after each change the editor keeps a copy of your staged edits. If it
+  crashes or the PC switches off, the start screen shows **Unsaved edits from last time** with **Put them back** and
+  **Throw away**. They go back only onto the very same save (it checks the file's fingerprint), and one Undo removes
+  them. Closing the editor normally leaves no copy behind.
+
+## v1.32
+- **Save › Backups.** Every backup Vice has made (Save always makes one; Export can too) in one list, newest first,
+  with the original file name, when it was made and its size. Pick one: the panel checks it ("Checked OK" or
+  "Damaged") and offers **Restore to a new file…** (never overwrites anything), **Open a copy in the editor** (the
+  backup itself can't be saved over) and **Show the folder**.
+
+## v1.31
+- **Review changes shows cards.** Instead of a text box, Review changes covers the window with one card per change:
+  what it is, the old value small and the new value big ("59,643 → 100,000"), plus a "You did" line listing your edits
+  in order. Esc, Close or the controller's back button returns to the page.
+
+## v1.30
+- **Goals on the Overview.** Pick **Ready to play** (full money, ammo and consumables, every cheat), **Everything
+  found** (every collection entry, every collectible, the whole map) or **100% push** (everything found plus the
+  completion checklist). The editor first works out on a copy what each step would change ("59 cheats unlocked",
+  "checklist 37.50% → 75.74%") and shows it in a panel; **Do it** stages everything, and one Undo takes it all back.
+
+## v1.29
+- **A first-run tour.** The first time you start the editor, three cards walk you through it: open your save, change
+  anything (and how Undo and focus mode work), then save or export. Enter or the controller's confirm button goes to the
+  next card; Esc or back skips. Themes › **Show the tour** brings it back any time.
+
+## v1.28
+- **The editor remembers how you left it.** If you closed it in focus mode, it starts in focus mode. After the first
+  save you open, it goes back to the page you were on last time (later opens in the same run stay where you are).
+
+## v1.27
+- **World & location is now a settings screen.** A banner shows how much of Leonida you have uncovered ("58%
+  UNCOVERED · 41 / 52 REGIONS") with a bar, and where you load in and the in-game date under it. The sections
+  (Position, In-game date and time, Weather, Launch, World resets, Map) are a big list on the left; the one you pick
+  fills the right side, the way a game's settings menu works.
+
+## v1.26
+- **Save slots is now a save-select screen.** The slots are listed on the left with who you play and the in-game
+  date; the panel shows the picked save's name, bank and cash in big numbers, when it was saved, staged changes and
+  the companion-file checks, with every slot action (save to new slot, copy, swap, duplicate, restore, store in
+  library) as tiles. The slot you have open is picked when you arrive.
+
+## v1.25
+- **Scooter Bros is now a garage app screen.** A banner counts your vehicles and how many are in garages. Pick a car
+  to see its model, plate badge, where it is parked and who drove it last, with **Change model**, **Move to garage**
+  and **Plate and parts…** in the panel. Clear repair bills and Grant garages sit at the bottom.
+- Changing the model no longer asks first (Undo takes it back), and the car stays picked afterwards.
+
+## v1.24
+- **Completion is now a checklist screen.** A banner shows the game's recorded total ("37.46% COMPLETE") with a bar,
+  and the line under it shows the projected total after your changes. Pick a requirement to see its share of the
+  total, "51.48 / 100 %" with its own bar, and DONE / READ ONLY / how far along it is. Set it to any value or press
+  **Finish this one** (no pop-up; the projected total moves straight away, Undo takes it back). Mark all complete,
+  Trophies and Missed events sit at the bottom of the panel.
+
+## v1.23
+- **Stats is now a stats screen.** Pick a statistic on the left; the panel shows its name, category and kind, its value
+  in big numbers and who or what it counts, with New value + Apply right there. The bulk tools (Set all to No / Yes / 0,
+  realistic completion stats) sit at the bottom of the panel.
+- The statistic you edited stays picked (it used to jump back to nothing).
+
+## v1.22
+- **Challenges is now a challenges screen.** A banner shows "12 / 80 CHALLENGES DONE" with a progress bar. Pick a
+  challenge to see its group, DONE / NOT DONE YET and what to do in the panel, or pick several to see how many are done.
+  Complete selected sits in the panel; Complete everything shown is at the bottom.
+- Completing no longer asks "are you sure" first (Undo takes it back), and your picks stay picked.
+
+## v1.21
+- **Collections is now a collections screen.** A banner shows "208 / 1,010 FOUND" with a progress bar. Pick an entry
+  on the left to see its collection and FOUND / NOT FOUND YET in the panel, or pick several to see how many are found.
+  Mark selected as found sits in the panel; Mark everything shown as found is at the bottom.
+- Your picks stay picked after marking them found.
+
 ## v1.20
+- **Builds for Windows, macOS and Linux.** Each comes as a package with its own launcher (Python 3.10+ needed; the
+  Mac and Linux launchers set everything up on first run), plus ready-to-run apps that need no Python: a Windows .exe, Mac .dmg (Apple Silicon and Intel) and a
+  Linux app.
+- Opening the saves library folder now works on Mac and Linux. In the ready-to-run app, slot and outfit names are kept
+  in a "Vice Save Editor" folder in your home folder.
 - **Unlocks & cheats is now an unlocks screen.** A banner shows "40 / 127 UNLOCKED" with a progress bar. The list
   sits on the left; the panel shows the one you picked (category, name, UNLOCKED / LOCKED) or, when you pick several,
   "3 SELECTED" with how many of them are unlocked. Unlock / Lock selected sit right there (only the one that applies

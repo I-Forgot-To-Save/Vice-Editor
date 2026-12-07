@@ -3,10 +3,12 @@ import sys
 from pathlib import Path, PurePosixPath
 import zipfile
 from datetime import datetime
-from PyQt6.QtCore import Qt,QSettings,QThread,QStandardPaths,pyqtSlot,QTimer
-from PyQt6.QtGui import QFont,QShortcut,QKeySequence,QAction,QIcon
+from PyQt6.QtCore import Qt,QSettings,QThread,QStandardPaths,pyqtSlot,QTimer,QUrl
+from PyQt6.QtGui import QFont,QShortcut,QKeySequence,QAction,QIcon,QDesktopServices
 from PyQt6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QPushButton,QComboBox,QListWidget,QPlainTextEdit,QLineEdit,QLabel,QFileDialog,QMessageBox,QSplitter,QStackedWidget,QTableWidget,QTableWidgetItem,QAbstractItemView,QHeaderView,QFrame,QScrollArea,QCheckBox,QInputDialog,QDialog,QDialogButtonBox)
 from legacy_window import Window as BaseWindow,LABELS
+from ask_card import CardBox as QMessageBox,choose as ask_choose   # v1.36: questions and notices as cards in the window
+import legacy_window as _lw_cards;_lw_cards.QMessageBox=QMessageBox
 from theme import STYLE as THEME_STYLE, NavTree, ChipBar, FlowLayout, BrandMark, CommandPalette, glow
 import themes
 from language_packs import tr, mnemonic
@@ -64,7 +66,7 @@ from structural_research import report as structural_report
 from typed_research import compare as typed_report
 from binary_research import report as binary_report
 import json
-VERSION='1.20'
+VERSION='1.48'
 LABELS.update({0xd3f59a5e:'Inventory (items, money, vehicles, weapons, wardrobe)',0xe528fe31:'Player position, character (code)',0xec2a7ce9:'Player position, clock timestamp, save time (script)',0x765fb4e3:'World clock (0-based month)',0x6296c122:'Bank ledgers (checking, savings)',0x5399d3f4:'World clock copy / records',0x0635cbd9:'Statistics tables',0x7e56d644:'Vehicle customisation records (plates)',0x940e954d:'Packed flags',0xc5c89169:'Script variables',0x9653b39d:'Duplicate-key data',0x557e6aef:'Indexed catalog',0xd78473bf:'Fixed state table'})
 STYLE=THEME_STYLE   # v0.34 Leonida dusk (theme.py); the v0.27 sheet stays in ui.py
 COLLECTION_GROUPS=('Vehicles','Activities','Animals','Weapons','Equip')
@@ -75,6 +77,7 @@ class Window(BaseWindow):
         self.setWindowTitle('Vice Save Editor — GTA VI');self.resize(1280,820);self.setMinimumSize(980,640);self.setAcceptDrops(True)
         self.saves={};self.source=None;self.drafts={};self.inv_rows=[];self.inv_slot=None;self.companion_status={}
         self.histories={};self.job=None
+        self.rec_timer=QTimer(self);self.rec_timer.setSingleShot(True);self.rec_timer.setInterval(2000);self.rec_timer.timeout.connect(self.keep_recovery)   # v1.33
         # v0.24: the opened file is held in memory; nothing is written until an export.
         self.source_bytes=None;self.source_is_zip=False;self.exported={};self.import_members=[]
         self.settings=QSettings('iforgottosave','ViceSaveEditor');self.headings=[];self.theme_key=None;self.buttons=[];self.pages=[];self.account_rows=[];self.ammunition_rows=[]
@@ -89,12 +92,12 @@ class Window(BaseWindow):
         rail=QFrame();rail.setObjectName('rail');rail.setFixedWidth(252);self.rail=rail;r=QVBoxLayout(rail);r.setContentsMargins(6,10,4,10);r.setSpacing(0)
         self.brand=BrandMark('GTA VI story saves · v'+VERSION);r.addWidget(self.brand)
         # Logical page list (index = page number, used by handlers and tests); the visible tree below drives it.
-        self.page_names=['Overview','Money & banking','Ammunition','World & location','Inventory','Save comparison','Research tools','Research results','Statistics','Vehicles','Unlocks & cheats','Collections','Weapons','Pocket & tools','Player model','Collectibles','Stats','Challenges','Game data','Scooter Bros','Save slots','Wardrobe','Completion','Character condition','Missions','Themes']
+        self.page_names=['Overview','Money & banking','Ammunition','World & location','Inventory','Save comparison','Research tools','Research results','Statistics','Vehicles','Unlocks & cheats','Collections','Weapons','Pocket & tools','Player model','Collectibles','Stats','Challenges','Game data','Scooter Bros','Save slots','Wardrobe','Completion','Character condition','Missions','Themes','Backups']
         self.nav=QListWidget();self.nav.setObjectName('nav');self.nav.addItems([tr(name) for name in self.page_names]);self.nav.setVisible(False);r.addWidget(self.nav)
         # v0.34: collapsible sections -> pages -> sub-menus (a sub-menu entry is a filter or tab on that page)
         self.nav_sub=None;self.nav_sub_page=None;T=self.nav_tree=NavTree(self.nav_pick);r.addWidget(T,1)
         T.on_contents=self.nav_content_pick;T.has_save=lambda:bool(self.saves)
-        sec=T.section('Save');T.item(sec,0,'home','Overview');T.item(sec,20,'slots','Save slots');T.item(sec,25,'theme','Themes')   # v1.05
+        sec=T.section('Save');T.item(sec,0,'home','Overview');T.item(sec,20,'slots','Save slots');T.item(sec,25,'theme','Themes');T.item(sec,26,'database','Backups')   # v1.05, v1.32
         sec=T.section('Character');T.item(sec,1,'money','Money && banking',contents=self.nav_money);T.item(sec,13,'list','Pocket && tools',[('pocket','Pocket'),('tool','Tools'),('storage','Safehouse storage')],contents=self.nav_pocket);T.item(sec,2,'ammo','Ammunition');T.item(sec,12,'weapon','Weapons',contents=self.nav_weapons);T.item(sec,21,'outfit','Wardrobe',contents=self.nav_wardrobe);T.item(sec,14,'person','Player model');T.item(sec,23,'health','Character condition');T.item(sec,4,'list','Every record')   # v0.77: inventory joins Character
         sec=T.section('Garage');T.item(sec,9,'car','Vehicles',contents=self.nav_vehicles);T.item(sec,19,'scooter','Scooter Bros')
         sec=T.section('World');T.item(sec,3,'location','Location && time')
@@ -108,7 +111,7 @@ class Window(BaseWindow):
         fl.addWidget(self.adv_toggle);foot=self.label('Offline. Edits stay in memory until you save or export.','hint');foot.setWordWrap(True);fl.addWidget(foot)
         fl.addWidget(self.label('Created by iforgottosave','credit'));r.addWidget(footer);outer.addWidget(rail)
         main=QWidget();m=QVBoxLayout(main);m.setContentsMargins(0,0,0,0);m.setSpacing(0);outer.addWidget(main,1)
-        header=QFrame();header.setObjectName('header');hl=QVBoxLayout(header);hl.setContentsMargins(18,12,18,10);hl.setSpacing(8);bar=QHBoxLayout();bar.setSpacing(8);hl.addLayout(bar);m.addWidget(header)   # v0.77: one row
+        header=QFrame();header.setObjectName('header');self.header_frame=header;hl=QVBoxLayout(header);hl.setContentsMargins(18,12,18,10);hl.setSpacing(8);bar=QHBoxLayout();bar.setSpacing(8);hl.addLayout(bar);m.addWidget(header)   # v0.77: one row
         bar.addWidget(self.button('Open save…',self.open,True,False))
         bar.addWidget(self.button('Open folder…',self.open_folder,False,False))
         self.saves_btn=self.button('Saves  ▾',self.open_save_browser,False,False);self.saves_btn.setToolTip(tr('Every decrypted save in your saves folder and its subfolders; open one to pick a slot.'));bar.addWidget(self.saves_btn)
@@ -135,10 +138,12 @@ class Window(BaseWindow):
         self.theme_button.setMenu(tm);bar.addWidget(self.theme_button)
         bar.addWidget(self.make_language_button())
         self.dirty_label=self.label('','badge_clean');self.dirty_label.setVisible(False)
+        self.hundred_btn=QPushButton('');self.hundred_btn.setObjectName('badge_clean');self.hundred_btn.setVisible(False);self.hundred_btn.setCursor(Qt.CursorShape.PointingHandCursor);self.hundred_btn.setToolTip(tr('The 100% checklist: what is left, worth most first'));self.hundred_btn.clicked.connect(self.open_checklist)   # v1.35
         self.save_button=self.button('Save',self.save_source,True)
         self.save_button.setToolTip(tr('Save the whole opened ZIP or loose save after backing it up (Ctrl+S)'))
         bar.addWidget(self.save_button)
         self.export_button=self.button('Export  ▾',lambda:None);menu=QMenu(self.export_button)
+        self.ready_action=QAction('Is it ready? Check before exporting…',self);self.ready_action.triggered.connect(self.check_ready);menu.addAction(self.ready_action);menu.addSeparator()   # v1.41
         self.autosave_action=QAction('Autosave ZIP for console (safest)…',self);self.autosave_action.triggered.connect(self.export_autosave);menu.addAction(self.autosave_action)
         self.workspace_button=QAction('Selected slot ZIP for re-encryption…',self);self.workspace_button.triggered.connect(self.export_slot);menu.addAction(self.workspace_button)
         self.native_asav_action = QAction('Selected slot ZIP with rebuilt ASAV…', self)
@@ -167,7 +172,7 @@ class Window(BaseWindow):
         self.info=self.label('No save open','hint');self.info.setAlignment(Qt.AlignmentFlag.AlignRight|Qt.AlignmentFlag.AlignVCenter);self.info.setMinimumWidth(0);self.info.setSizePolicy(QSizePolicy.Policy.Ignored,QSizePolicy.Policy.Preferred)
         self.crumb=self.label('','crumb');self.crumb.setTextFormat(Qt.TextFormat.RichText)
         self.focus_exit=self.button('Show menus (F11)',lambda:self.set_focus_mode(False),False,False);self.focus_exit.hide()   # v1.09
-        status=QHBoxLayout();status.setSpacing(14);status.addWidget(self.crumb);status.addStretch(1);status.addWidget(self.focus_exit);status.addWidget(self.info);status.addWidget(self.dirty_label);hl.addLayout(status);line=QFrame();line.setObjectName('sunsetline');m.addWidget(line)
+        status=QHBoxLayout();status.setSpacing(14);status.addWidget(self.crumb);status.addStretch(1);status.addWidget(self.focus_exit);status.addWidget(self.info);status.addWidget(self.hundred_btn);status.addWidget(self.dirty_label);hl.addLayout(status);line=QFrame();line.setObjectName('sunsetline');m.addWidget(line)
         self.stack=QStackedWidget();m.addWidget(self.stack,1)
         self.tabs=QStackedWidget() # inventory at index 0, research results at index 1
         self.make_pages();self.make_theme_page();self.stack.addWidget(self.tabs)
@@ -180,7 +185,7 @@ class Window(BaseWindow):
         self.menu_keys=[];self.focus_mode=False;self._focus_saved={}
         q=QShortcut(QKeySequence('F11'),self);q.activated.connect(lambda:self.set_focus_mode(not self.focus_mode));self.keys.append(q)   # v1.09
         # v1.02 controller: SDL pad -> pad_nav; prompts follow the last input used (pad or keyboard)
-        self.input_kind='keyboard';self.gamepad=gamepad.Gamepad(self)
+        self.input_kind='keyboard';self.gamepad=gamepad.Gamepad(self,defer=True)
         self.gamepad.pressed.connect(self.pad_button);self.gamepad.scroll.connect(lambda dy:pad_nav.scroll_page(self,dy));self.gamepad.device.connect(self.pad_device)
         self.key_watch=gamepad.KeyWatch(lambda:self.set_input_kind('keyboard'));QApplication.instance().installEventFilter(self.key_watch)
         for key,d in (('Ctrl+PgUp',-1),('Ctrl+PgDown',1)):
@@ -194,6 +199,9 @@ class Window(BaseWindow):
         self.accent_action.blockSignals(True);self.accent_action.setChecked(on('accent_follow',False));self.accent_action.blockSignals(False)
         self.turn_action.blockSignals(True);self.turn_action.setChecked(on('page_turns',False));self.turn_action.blockSignals(False)
         self.apply_theme()
+        if on('focus_mode',False):QTimer.singleShot(0,lambda:self.set_focus_mode(True))   # v1.28: focus mode remembered
+        if QApplication.platformName()!='offscreen':QTimer.singleShot(300,lambda:__import__('tour').show(self))   # v1.29 first start only
+        if QApplication.platformName()!='offscreen' and on('update_check',False):QTimer.singleShot(3000,self.check_updates)   # v1.34 opt-in
         self.fit_toolbar()
         self.nav.setCurrentRow(0);self.sync_nav(0);self.update_state();self.statusBar().showMessage(tr('Open or drop a decrypted ZIP, story file, or save folder.'))
     def fit_toolbar(self):
@@ -322,6 +330,28 @@ class Window(BaseWindow):
         w=QWidget();l=QVBoxLayout(w);l.setContentsMargins(28,22,28,22);l.setSpacing(14);hd=self.label(title,'heading');hd.setWordWrap(True);hd.setProperty('title',tr(title));self.headings.append(hd);l.addWidget(hd);hd.hide();bar=QFrame();bar.setObjectName('accentbar');l.addWidget(bar);bar.hide();d=self.label(description,'muted');d.setWordWrap(True);l.addWidget(d);return w,l
     def card(self,layout,title):
         w=QFrame();w.setObjectName('card');l=QVBoxLayout(w);l.setContentsMargins(14,12,14,12);l.addWidget(self.label(title,'section'));layout.addWidget(w);return l
+    def menu_sections(self,l,hero=None):
+        '''v1.27: turn a page of cards into a game settings screen: the card titles as a big list on the left, the
+        picked card on the right. Notices that follow a card move into it. Returns (list, stack).'''
+        from PyQt6.QtWidgets import QListWidget,QStackedWidget
+        items=[l.takeAt(0) for _ in range(l.count())]
+        lst=QListWidget();lst.setObjectName('sectionlist');stack=QStackedWidget();stack.setObjectName('sectionstack');last=None;keep=[]
+        for it in items:
+            w=it.widget()
+            if w is not None and w.objectName()=='card':
+                title=w.findChild(QLabel);lst.addItem(title.text() if title else f'Section {lst.count()+1}')
+                if title:title.hide()
+                w.setObjectName('detailpanel');stack.addWidget(w);last=w
+            elif w is not None and last is not None and w.objectName()!='hint' and isinstance(w,QLabel):last.layout().addWidget(w)
+            elif w is not None:keep.append(w)
+            elif it.layout() is not None:keep.append(it.layout())
+        for w in keep:(l.addWidget if isinstance(w,QWidget) else l.addLayout)(w)
+        if hero is not None:l.addWidget(hero)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(lst,3);split.addWidget(stack,7)
+        for i in range(stack.count()):stack.widget(i).layout().addStretch(1)
+        lst.setWordWrap(True);lst.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        lst.currentRowChanged.connect(stack.setCurrentIndex);lst.setCurrentRow(0);lst.setMinimumHeight(360)
+        return lst,stack
     def notice(self,l,text,role='notice'):
         n=self.label(text,role);n.setWordWrap(True);l.addWidget(n)
     def table(self,headers,fast=False):
@@ -475,8 +505,18 @@ class Window(BaseWindow):
         actions.addWidget(self.button('Complete all collections…',self.complete_collections))
         actions.addWidget(self.button('Find all collectibles…',lambda:self.mark_collectibles(True)))
         actions.addWidget(self.button('Completion boost…',self.quick_completion))
+        dl.addWidget(self.label('Goals','section'))   # v1.30: one pick, several edits, preview first
+        import goals as _goals;row=FlowLayout(spacing=8);dl.addLayout(row);self.goal_buttons={}
+        for key,title,desc,_steps in _goals.GOALS:
+            b=self.button(title,lambda _c=False,k=key:self.goal_preview(k));b.setToolTip(desc);row.addWidget(b);self.goal_buttons[key]=b
+        gp=QFrame();gp.setObjectName('detailpanel');self.goal_panel=gp;gl=QVBoxLayout(gp);gl.setContentsMargins(22,14,22,16);gl.setSpacing(8);dl.addWidget(gp);gp.hide()
+        self.goal_sub=self.label('','fieldlabel');gl.addWidget(self.goal_sub)
+        self.goal_title=QLabel('');self.goal_title.setObjectName('detailtitle');self.goal_title.setProperty('size','m');gl.addWidget(self.goal_title)
+        self.goal_list=QLabel('');self.goal_list.setObjectName('detailvalue');self.goal_list.setWordWrap(True);gl.addWidget(self.goal_list)
+        grow=QHBoxLayout();gl.addLayout(grow);self.goal_apply=self.button('Do it',self.goal_apply_now,True);self.goal_apply.setMinimumHeight(44);grow.addWidget(self.goal_apply)
+        grow.addWidget(self.button('Not now',lambda:self.goal_panel.hide()));grow.addStretch(1);self.goal_key=None
         row=FlowLayout(spacing=10);dl.addLayout(row)
-        row.addWidget(self.button('Fill up everything…',lambda:self.fill_up(),True));row.addWidget(self.button('Review changes…',self.review_changes));row.addWidget(self.button('Discard changes in this snapshot…',self.reset_snapshot))
+        row.addWidget(self.button('Fill up everything…',lambda:self.fill_up(),True));row.addWidget(self.button('Review changes…',self.review_changes));row.addWidget(self.button('Is it ready?',self.check_ready))   # v1.41;row.addWidget(self.button('Discard changes in this snapshot…',self.reset_snapshot))
         dl.addWidget(self.button('Import summary…',self.show_import_summary),0,Qt.AlignmentFlag.AlignLeft)
         self.summary=self.label('No save loaded.','muted');self.metrics=[self.label('—','muted') for _ in range(3)]  # kept for the research report, not shown
         self.notice(dl,'Exports are decrypted saves; re-encrypt them with the same service you used to decrypt.')
@@ -530,6 +570,11 @@ class Window(BaseWindow):
         mrow=QHBoxLayout();c.addLayout(mrow);self.map_all=self.button('Reveal the whole map',lambda:self.reveal_map(True,True),True);mrow.addWidget(self.map_all)
         mrow.addWidget(self.button('Regions only',lambda:self.reveal_map(False,True)));mrow.addWidget(self.button('All but one region',lambda:self.reveal_map(True,True,leave_one=True)));mrow.addWidget(self.button('Discover all shops && places',self.discover_places));mrow.addStretch()   # v0.84/v0.89
         self.notice(l,'Uncovering adds the missing areas to the list the game keeps of places you have explored; nothing you found is removed.')
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6)   # v1.27 world screen
+        self.world_big=QLabel('');self.world_big.setObjectName('detailtitle');self.world_big.setProperty('size','m');hv.addWidget(self.world_big)
+        from PyQt6.QtWidgets import QProgressBar as _Bar;self.world_bar=_Bar();self.world_bar.setObjectName('bigbar');self.world_bar.setTextVisible(False);self.world_bar.setFixedHeight(14);hv.addWidget(self.world_bar)
+        self.world_sub=self.label('','hint');hv.addWidget(self.world_sub)
+        self.world_sections,self.world_stack=self.menu_sections(l,hero)
         self.pages.append(None) # inventory uses nested stack
         p,l=self.page('Compare saves','See what changed between this snapshot and another save.');self.add_page(p);c=self.card(l,'Compare');c.addWidget(self.button('What changed? (vs another snapshot or save)…',self.readable_compare,True));c.addWidget(self.button('New records since an older save (name purchases)…',self.purchases_report));c.addWidget(self.button('Block-by-block comparison…',self.compare));c.addWidget(self.button('Compare external archives…',self.compare_external));self.notice(l,'"New records" lists what was added since an older save in the order it happened, which is how unnamed items get identified.');l.addStretch()
         p,l=self.page('Research tools','Read-only analysis of the save format, for research.');self.add_page(p)
@@ -566,8 +611,9 @@ class Window(BaseWindow):
             facts.addWidget(c,0,k);facts.addWidget(v,1,k);self.vehicle_facts[cap]=v
         dl.addWidget(self.label('Licence plate','section'))
         row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('New plate','muted'));self.plate_value=QLineEdit();self.plate_value.setMaxLength(8);self.plate_value.setPlaceholderText(tr('e.g. ABC 123 (shown as ABC ▪ 123); up to 8'));self.plate_value.setToolTip(tr('The state emblem covers positions 4–5, so ABC123 or ABC 123 is written as ABC  123, like the game. A full 8-character plate is kept as typed.'));row.addWidget(self.plate_value,1);self.plate_apply=self.button('Apply to selected',self.apply_plate,True);row.addWidget(self.plate_apply);row.addWidget(self.button('Apply to all plates…',lambda:self.apply_plate(True)))
+        self.plate_note=self.label('','muted');self.plate_note.setWordWrap(True);dl.addWidget(self.plate_note)   # v1.45
         dl.addWidget(self.label('Turn it into another car','section'))
-        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('Change model to','muted'));self.swap_box=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);self.swap_models=sorted(vehicle_tools.swap_models(),key=lambda m:m[1].lstrip("'0123456789 ").lower());self.swap_box.set_entries(vehicle_tools.model_picker_entries(self.swap_models));row.addWidget(self.swap_box.group_box);row.addWidget(self.swap_box,1);self.swap_apply=self.button('Change model',self.apply_swap);row.addWidget(self.swap_apply)
+        row=QHBoxLayout();dl.addLayout(row);row.addWidget(self.label('Change model to','muted'));self.swap_box=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);self.swap_models=sorted(vehicle_tools.swap_models(),key=lambda m:m[1].lstrip("'0123456789 ").lower());self.swap_box.set_entries(vehicle_tools.model_picker_entries(self.swap_models));row.addWidget(self.swap_box.group_box);row.addWidget(self.swap_box,1);self.swap_apply=self.button('Change model',self.apply_swap);row.addWidget(self.swap_apply);row.addWidget(self.button('Call in with the phone…',self.call_in_vehicle))   # v1.48
         dl.addWidget(self.label('Parts fitted','section'));self.mod_table=self.table(['Modification','Fitted part','Availability']);mh=self.mod_table.horizontalHeader();mh.setSectionResizeMode(0,QHeaderView.ResizeMode.ResizeToContents);mh.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch);mh.setSectionResizeMode(2,QHeaderView.ResizeMode.ResizeToContents);self.mod_table.setMinimumHeight(340);self.mod_table.verticalHeader().setDefaultSectionSize(52);dl.addWidget(self.mod_table,1)
         row=QHBoxLayout();dl.addLayout(row)
         self.mod_add=self.button('Add missing parts…',self.add_missing_mods,loaded=False);self.mod_add.setEnabled(False);row.addWidget(self.mod_add)
@@ -608,8 +654,21 @@ class Window(BaseWindow):
         p,l=self.page('Collections','Animals, fish, vehicles, weapons and equipment the game counts as discovered.');self.add_page(p)
         row=QHBoxLayout();l.addLayout(row);self.coll_filter=QLineEdit();self.coll_filter.setPlaceholderText(tr('Search, e.g. heron, buccaneer…'));row.addWidget(self.coll_filter,1);self.coll_cat=QComboBox();row.addWidget(self.coll_cat);self.coll_missing=QCheckBox(mnemonic('Only missing'));row.addWidget(self.coll_missing)
         self.coll_group=None;self.coll_chips=ChipBar(lambda k:self.nav_pick(11,k));self.coll_chips.set_chips([(g,g) for g in COLLECTION_GROUPS]);l.addWidget(self.coll_chips)
-        self.coll_table=self.table(['Name','Collection','Found']);self.coll_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);self.coll_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);l.addWidget(self.coll_table,1)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.button('Mark selected as found',lambda:self.apply_collections(False),True));row.addWidget(self.button('Mark everything shown as found',lambda:self.apply_collections(True)));row.addStretch();self.coll_count=self.label('','hint');row.addWidget(self.coll_count)
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6);l.insertWidget(l.count()-2,hero)   # v1.21 collections screen
+        self.coll_big=QLabel('');self.coll_big.setObjectName('detailtitle');self.coll_big.setProperty('size','m');hv.addWidget(self.coll_big)
+        self.coll_bar=QProgressBar();self.coll_bar.setObjectName('bigbar');self.coll_bar.setTextVisible(False);self.coll_bar.setFixedHeight(14);hv.addWidget(self.coll_bar)
+        self.coll_table=self.table(['Name','Collection','Found']);self.coll_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);self.coll_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.coll_table.setObjectName('bigrows');self.coll_table.verticalHeader().setDefaultSectionSize(44);self.coll_table.setMinimumHeight(460);self.coll_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,6);left.addWidget(self.coll_table,1)
+        self.coll_count=self.label('','hint');left.addWidget(self.coll_count)
+        cp=QFrame();cp.setObjectName('detailpanel');self.coll_panel=cp;cl=QVBoxLayout(cp);cl.setContentsMargins(22,16,22,18);cl.setSpacing(10);split.addWidget(cp,4)
+        self.coll_sub=self.label('','fieldlabel');cl.addWidget(self.coll_sub)
+        self.coll_title=QLabel(tr('Pick one or more on the left'));self.coll_title.setObjectName('detailtitle');self.coll_title.setProperty('size','m');self.coll_title.setWordWrap(True);cl.addWidget(self.coll_title)
+        self.coll_state=QLabel('');self.coll_state.setObjectName('statechip');cl.addWidget(self.coll_state,0,Qt.AlignmentFlag.AlignLeft);self.coll_state.hide()
+        self.coll_do=self.button('Mark selected as found',lambda:self.apply_collections(False),True);self.coll_do.setMinimumHeight(44);cl.addWidget(self.coll_do)
+        cl.addStretch(1);cl.addWidget(self.label('Everything shown','section'));row=FlowLayout(spacing=8);cl.addLayout(row)
+        row.addWidget(self.button('Mark everything shown as found',lambda:self.apply_collections(True)))
+        self.coll_table.itemSelectionChanged.connect(self.coll_picked)
         self.coll_rows=[];self.coll_filter.textChanged.connect(self.filter_collections);self.coll_cat.currentIndexChanged.connect(self.filter_collections);self.coll_missing.toggled.connect(self.filter_collections)
         self.notice(l,'Entries come from the game\'s own collection lists; marking one adds it to the save the way the game records a discovery.')
         p,l=self.page('Weapons','Your weapons and their parts. Pick a weapon, then a part, and swap it for another part the game allows on that weapon.');self.add_page(p)
@@ -680,7 +739,8 @@ class Window(BaseWindow):
         self.coll2_cat=None;self.coll2_chips=ChipBar(self.pick_coll2_cat);l.addWidget(self.coll2_chips)
         self.coll2_table=self.table(['Collectible','Category','Found (UTC)','Location']);h=self.coll2_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
         split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,6);left.addWidget(self.coll2_table,1)   # v1.14 collectibles screen
-        self.coll2_table.setColumnHidden(3,True);self.coll2_table.setObjectName('bigrows');self.coll2_table.verticalHeader().setDefaultSectionSize(44);self.coll2_table.setMinimumHeight(520)
+        self.coll2_table.setColumnHidden(3,True);self.coll2_table.setColumnHidden(1,True);self.coll2_table.setColumnHidden(2,True);   # v1.44: panel shows category + date; the list keeps the name readable
+        self.coll2_table.setObjectName('bigrows');self.coll2_table.verticalHeader().setDefaultSectionSize(44);self.coll2_table.setMinimumHeight(520)
         self.coll2_count=self.label('','hint');left.addWidget(self.coll2_count)
         cp=QFrame();cp.setObjectName('detailpanel');self.coll2_panel=cp;cl=QVBoxLayout(cp);cl.setContentsMargins(22,16,22,18);cl.setSpacing(10);split.addWidget(cp,4)
         self.coll2_sub=self.label('','fieldlabel');cl.addWidget(self.coll2_sub)
@@ -703,15 +763,23 @@ class Window(BaseWindow):
         # v0.55: long 'For' / 'Who / where' texts sized to contents squeezed a stretched Statistic column to 20 px in
         # narrower windows. Name and scope columns get fixed, user-resizable widths; a narrow window scrolls instead.
         for c,width in ((0,280),(1,180),(2,180)):h.setSectionResizeMode(c,QHeaderView.ResizeMode.Interactive);h.resizeSection(c,width)
-        l.addWidget(self.stat2_table,1)
+        h.setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch);self.stat2_table.setColumnHidden(4,True);self.stat2_table.setObjectName('bigrows');self.stat2_table.verticalHeader().setDefaultSectionSize(44);self.stat2_table.setMinimumHeight(460)   # v1.23 stats screen
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,5);left.addWidget(self.stat2_table,1)
         self.stat2_table.rows_model.edit_column=3
         self.stat2_table.rows_model.edit_callback=self.edit_stat2_cell
         self.stat2_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
         self.stat2_table.setEditTriggers(QAbstractItemView.EditTrigger.CurrentChanged |
                                         QAbstractItemView.EditTrigger.SelectedClicked |
                                         QAbstractItemView.EditTrigger.EditKeyPressed)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('New value','muted'));self.stat2_value=QLineEdit();self.stat2_value.setPlaceholderText(tr('Pick a statistic first'));self.stat2_value.returnPressed.connect(self.apply_stat2);row.addWidget(self.stat2_value,1);self.stat2_apply=self.button('Apply',self.apply_stat2,True);row.addWidget(self.stat2_apply);self.stat2_count=self.label('','hint');row.addWidget(self.stat2_count)
-        row=FlowLayout(spacing=8);l.addLayout(row)
+        self.stat2_count=self.label('','hint');left.addWidget(self.stat2_count)
+        sp=QFrame();sp.setObjectName('detailpanel');self.stat2_panel=sp;sl=QVBoxLayout(sp);sl.setContentsMargins(22,16,22,18);sl.setSpacing(10);split.addWidget(sp,4)
+        self.stat2_sub=self.label('','fieldlabel');sl.addWidget(self.stat2_sub)
+        self.stat2_title=QLabel(tr('Pick a statistic on the left'));self.stat2_title.setObjectName('detailtitle');self.stat2_title.setProperty('size','m');self.stat2_title.setWordWrap(True);sl.addWidget(self.stat2_title)
+        self.stat2_big=QLabel('');self.stat2_big.setObjectName('bignumber');sl.addWidget(self.stat2_big)
+        self.stat2_facts=QLabel('');self.stat2_facts.setObjectName('detailvalue');self.stat2_facts.setWordWrap(True);sl.addWidget(self.stat2_facts)
+        row=QHBoxLayout();sl.addLayout(row);row.addWidget(self.label('New value','muted'));self.stat2_value=QLineEdit();self.stat2_value.setMinimumWidth(160);self.stat2_value.setPlaceholderText(tr('Pick a statistic first'));self.stat2_value.returnPressed.connect(self.apply_stat2);row.addWidget(self.stat2_value,1);self.stat2_apply=self.button('Apply',self.apply_stat2,True);row.addWidget(self.stat2_apply)
+        sl.addStretch(1);sl.addWidget(self.label('Everything shown','section'))
+        row=FlowLayout(spacing=8);sl.addLayout(row)
         self.stat2_hidden=QCheckBox(mnemonic('Include hidden stats'))
         self.stat2_hidden.setToolTip(tr('Bulk edits normally apply only to the rows shown by the current filters.'))
         row.addWidget(self.stat2_hidden)
@@ -722,10 +790,24 @@ class Window(BaseWindow):
         self.stat2_all=[];self.stat2_view=[];self.stat2_filter.textChanged.connect(self.filter_stat2);self.stat2_screen.toggled.connect(self.filter_stat2);self.stat2_table.currentCellChanged.connect(self.stat2_selected)
         self.notice(l,'Statistics are what the game counts, not what it uses to run the story. Raising a counter changes what the stats screen shows; the game may still recount some of them. Money totals are kept in step on the Money page instead.')
         p,l=self.page('Challenges','The 80 story challenges from the game progress menu: Combat, Criminal, Exploration, Fitness, High Roller, Sports, Survivalist and Vehicle.');self.add_page(p)
-        self.chal_summary=self.label('Open a save to see your challenges.','muted');l.addWidget(self.chal_summary)
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6);l.addWidget(hero)   # v1.22 challenges screen
+        self.chal_big=QLabel('');self.chal_big.setObjectName('detailtitle');self.chal_big.setProperty('size','m');hv.addWidget(self.chal_big)
+        self.chal_bar=QProgressBar();self.chal_bar.setObjectName('bigbar');self.chal_bar.setTextVisible(False);self.chal_bar.setFixedHeight(14);hv.addWidget(self.chal_bar)
+        self.chal_summary=self.label('Open a save to see your challenges.','hint');hv.addWidget(self.chal_summary);self.chal_summary.hide()   # kept for search + tests
         self.chal_cat=None;self.chal_chips=ChipBar(self.pick_chal_cat);l.addWidget(self.chal_chips)
-        self.chal_table=self.table(['Challenge','Group','What to do','Done']);self.chal_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);h=self.chal_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(2,QHeaderView.ResizeMode.Stretch);l.addWidget(self.chal_table,1)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.button('Complete selected',lambda:self.complete_challenges(False),True));row.addWidget(self.button('Complete everything shown',lambda:self.complete_challenges(True)));row.addStretch();self.chal_count=self.label('','hint');row.addWidget(self.chal_count)
+        self.chal_table=self.table(['Challenge','Group','What to do','Done']);self.chal_table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection);h=self.chal_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.chal_table.setColumnHidden(2,True);self.chal_table.setObjectName('bigrows');self.chal_table.verticalHeader().setDefaultSectionSize(44);self.chal_table.setMinimumHeight(460);self.chal_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);left=QVBoxLayout();split.addLayout(left,6);left.addWidget(self.chal_table,1)
+        self.chal_count=self.label('','hint');left.addWidget(self.chal_count)
+        cp=QFrame();cp.setObjectName('detailpanel');self.chal_panel=cp;cl=QVBoxLayout(cp);cl.setContentsMargins(22,16,22,18);cl.setSpacing(10);split.addWidget(cp,4)
+        self.chal_sub=self.label('','fieldlabel');cl.addWidget(self.chal_sub)
+        self.chal_title=QLabel(tr('Pick one or more on the left'));self.chal_title.setObjectName('detailtitle');self.chal_title.setProperty('size','m');self.chal_title.setWordWrap(True);cl.addWidget(self.chal_title)
+        self.chal_state=QLabel('');self.chal_state.setObjectName('statechip');cl.addWidget(self.chal_state,0,Qt.AlignmentFlag.AlignLeft);self.chal_state.hide()
+        self.chal_goal=QLabel('');self.chal_goal.setObjectName('detailvalue');self.chal_goal.setWordWrap(True);cl.addWidget(self.chal_goal)
+        self.chal_do=self.button('Complete selected',lambda:self.complete_challenges(False),True);self.chal_do.setMinimumHeight(44);cl.addWidget(self.chal_do)
+        cl.addStretch(1);cl.addWidget(self.label('Everything shown','section'));row=FlowLayout(spacing=8);cl.addLayout(row)
+        row.addWidget(self.button('Complete everything shown',lambda:self.complete_challenges(True)))
+        self.chal_table.itemSelectionChanged.connect(self.chal_picked)
         self.chal_rows=[]
         self.notice(l,'Completing ticks the challenge and updates the challenge counters, progress percentage and the achievement trackers that count challenges the way the game did between the sample saves. Rewards the game hands out on completion (if any) are not added.')
         l.addWidget(self.label('Achievement and goal trackers','section'))
@@ -747,26 +829,54 @@ class Window(BaseWindow):
         self.gdb_tables=[];self.gdb_usage={};self.gdb_pick.currentIndexChanged.connect(self.show_gamedb);self.gdb_filter.textChanged.connect(self.show_gamedb)
         self.notice(l,'Read only. These are ids, names and numbers from our research (no game content is included). "Used by" shows which part of the editor reads each table.')
         p,l=self.page('Scooter Bros','Your personal vehicles the way the Scooter Bros phone app manages them: which garage each one is in, or out in the world, with plate and last driver. Change a car into another model right here.');self.add_page(p)
-        self.sb_summary=self.label('Open a save to see your vehicles.','muted');l.addWidget(self.sb_summary)
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(4);l.addWidget(hero)   # v1.25 garage app screen
+        self.sb_big=QLabel('');self.sb_big.setObjectName('detailtitle');self.sb_big.setProperty('size','m');hv.addWidget(self.sb_big)
+        self.sb_summary=self.label('Open a save to see your vehicles.','hint');hv.addWidget(self.sb_summary)
         self.sb_where=None;self.sb_chips=ChipBar(self.pick_sb_where);l.addWidget(self.sb_chips)
-        self.sb_table=self.table(['Vehicle','Where','Plate','Last driver','Slot']);h=self.sb_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.sb_table,1)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('Change model to','muted'));self.sb_model=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);row.addWidget(self.sb_model.group_box);row.addWidget(self.sb_model,1)
-        row.addWidget(self.button('Change model',self.apply_sb_swap,True));row.addWidget(self.button('Edit selected vehicle…',self.sb_open_vehicles))
-        row.addWidget(self.button('Clear repair bills & impounds…',lambda _checked=False:self.upkeep_action(
-            'Vehicle upkeep','Clear repair bills and release impounded personal vehicles in this slot?','vehicle_upkeep')))
-        row=QHBoxLayout();l.addLayout(row)
+        self.sb_table=self.table(['Vehicle','Where','Plate','Last driver','Slot']);h=self.sb_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        for c in (3,4):self.sb_table.setColumnHidden(c,True)
+        self.sb_table.setObjectName('bigrows');self.sb_table.verticalHeader().setDefaultSectionSize(44);self.sb_table.setMinimumHeight(420);self.sb_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(self.sb_table,5)
+        sp=QFrame();sp.setObjectName('detailpanel');self.sb_panel=sp;sl=QVBoxLayout(sp);sl.setContentsMargins(22,16,22,18);sl.setSpacing(10);split.addWidget(sp,5)
+        self.sb_sub=self.label('','fieldlabel');sl.addWidget(self.sb_sub)
+        top=QHBoxLayout();sl.addLayout(top)
+        self.sb_title=QLabel(tr('Pick a vehicle on the left'));self.sb_title.setObjectName('detailtitle');self.sb_title.setProperty('size','m');self.sb_title.setWordWrap(True);top.addWidget(self.sb_title,1)
+        self.sb_plate=QLabel('');self.sb_plate.setObjectName('platebadge');self.sb_plate.setAlignment(Qt.AlignmentFlag.AlignCenter);top.addWidget(self.sb_plate,0,Qt.AlignmentFlag.AlignTop);self.sb_plate.hide()
+        self.sb_facts=QLabel('');self.sb_facts.setObjectName('detailvalue');self.sb_facts.setWordWrap(True);sl.addWidget(self.sb_facts)
+        sl.addWidget(self.label('Turn it into another car','section'))
+        row=QHBoxLayout();sl.addLayout(row);self.sb_model=SearchCombo('Search vehicle name, model or hash…','All classes',exact_parts=True);row.addWidget(self.sb_model.group_box);row.addWidget(self.sb_model,1)
+        self.sb_swap_btn=self.button('Change model',self.apply_sb_swap,True);row.addWidget(self.sb_swap_btn)
+        sl.addWidget(self.label('Park it somewhere else','section'))
+        row=QHBoxLayout();sl.addLayout(row)
         self.sb_garage=SearchCombo(tr('Search owned garages…'),exact_parts=True);row.addWidget(self.sb_garage,1)
         self.sb_move=self.button('Move to garage',self.apply_sb_garage,loaded=False);self.sb_move.setEnabled(False);row.addWidget(self.sb_move)
+        self.sb_edit_btn=self.button('Plate and parts…',self.sb_open_vehicles);sl.addWidget(self.sb_edit_btn)
+        sl.addStretch(1);sl.addWidget(self.label('All vehicles','section'))
+        row=FlowLayout(spacing=8);sl.addLayout(row)
+        row.addWidget(self.button('Clear repair bills & impounds…',lambda _checked=False:self.upkeep_action(
+            'Vehicle upkeep','Clear repair bills and release impounded personal vehicles in this slot?','vehicle_upkeep')))
         b=self.button('Grant garages…',self.grant_garages);b.setToolTip(tr('Give garages the way the game records a bought one, so cars can be moved into them.'));row.addWidget(b)   # v0.69
+        self.sb_table.itemSelectionChanged.connect(self.sb_picked)
         self.sb_table.cellDoubleClicked.connect(lambda *_:self.sb_open_vehicles())
         self.sb_table.currentCellChanged.connect(self.update_sb_move);self.sb_garage.currentTextChanged.connect(self.update_sb_move)
         self.sb_sources=set();self.sb_garages=[]
         self.sb_rows=[]
         self.notice(l,'Changing the model keeps the plate, garage and fitted parts; the game may reset parts that do not fit the new model. Garages without a known name show their id.')
         p,l=self.page('Save slots','Every save in the file you opened. Put one save into another slot (for example the autosave into a manual slot), swap two slots, or keep copies in your save library and bring them back into any slot later.');self.add_page(p)
-        self.slot_table=self.table(['Slot','Playing as','In-game date','Bank','Cash','Saved (real time)','Changes','Companions']);h=self.slot_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.slot_table,1)
-        row=FlowLayout(spacing=8);l.addLayout(row)
-        for t,f,pr in (('Save to new slot…',self.save_slot_as_new,True),('Copy into another slot…',self.copy_slot,False),('Write to multiple slots…',self.write_multiple_slots,False),('Duplicate to another ZIP…',self.duplicate_slot_to_zip,False),('Swap with another slot…',self.swap_slot,False),('Restore original',self.restore_slot,False),('Store in library…',self.store_slot,False)):row.addWidget(self.button(t,f,pr))
+        self.slot_table=self.table(['Slot','Playing as','In-game date','Bank','Cash','Saved (real time)','Changes','Companions']);h=self.slot_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        for c in range(3,8):self.slot_table.setColumnHidden(c,True)   # v1.26 slots screen: the panel shows the rest
+        self.slot_table.setObjectName('bigrows');self.slot_table.verticalHeader().setDefaultSectionSize(46);self.slot_table.setMinimumHeight(300);self.slot_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(self.slot_table,5)
+        sp=QFrame();sp.setObjectName('detailpanel');self.slot_panel=sp;sl=QVBoxLayout(sp);sl.setContentsMargins(22,16,22,18);sl.setSpacing(10);split.addWidget(sp,5)
+        self.slot_sub=self.label('','fieldlabel');sl.addWidget(self.slot_sub)
+        self.slot_title=QLabel(tr('Pick a save on the left'));self.slot_title.setObjectName('detailtitle');self.slot_title.setProperty('size','m');self.slot_title.setWordWrap(True);sl.addWidget(self.slot_title)
+        self.slot_money=QLabel('');self.slot_money.setObjectName('moneybig');sl.addWidget(self.slot_money)
+        self.slot_facts=QLabel('');self.slot_facts.setObjectName('detailvalue');self.slot_facts.setWordWrap(True);sl.addWidget(self.slot_facts)
+        sl.addWidget(self.label('Do with this save','section'))
+        row=FlowLayout(spacing=8);sl.addLayout(row);self.slot_actions=[]
+        for t,f,pr in (('Save to new slot…',self.save_slot_as_new,True),('Copy into another slot…',self.copy_slot,False),('Write to multiple slots…',self.write_multiple_slots,False),('Duplicate to another ZIP…',self.duplicate_slot_to_zip,False),('Swap with another slot…',self.swap_slot,False),('Restore original',self.restore_slot,False),('Store in library…',self.store_slot,False)):b=self.button(t,f,pr);row.addWidget(b);self.slot_actions.append(b)
+        sl.addStretch(1)
+        self.slot_table.itemSelectionChanged.connect(self.slot_picked)
         l.addWidget(self.label('Save library','section'))
         lrow=QHBoxLayout();l.addLayout(lrow);self.lib_label=self.label('','hint');self.lib_label.setWordWrap(True);lrow.addWidget(self.lib_label,1);lrow.addWidget(self.button('Choose folder…',self.choose_library,False,False));lrow.addWidget(self.button('Open folder',self.open_library,False,False))
         self.lib_table=self.table(['Name','Playing as','In-game date','Bank','Cash','Stored']);h=self.lib_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch);l.addWidget(self.lib_table,1)
@@ -826,14 +936,30 @@ class Window(BaseWindow):
         self.wd_results.itemDoubleClicked.connect(lambda _:self.of_add())
         self.notice(l,'Equip / unequip edits only the selected outfit’s piece list; Wear this outfit changes which slot is active. Clothing names are built from the game’s internal garment codes. Custom outfit names are stored in a names file beside the editor, not in the save.')
         p,l=self.page('Completion','Review story progress, activity counters, and trophy-related save trackers.');self.add_page(p)
-        self.completion_status=self.label('Open a save to see completion.','muted');self.completion_status.setWordWrap(True);l.addWidget(self.completion_status)
-        self.completion_table=self.table(['Category','Requirement','Current','Target','Progress','Earned weight']);l.addWidget(self.completion_table,1)
-        for column,width in enumerate((185,310,95,150,100)):self.completion_table.setColumnWidth(column,width)
-        row=FlowLayout(spacing=8);l.addLayout(row)   # v0.77: this list first, then the activities, under a label
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,12,22,14);hv.setSpacing(6);l.addWidget(hero)   # v1.24 completion screen
+        self.completion_big=QLabel('');self.completion_big.setObjectName('detailtitle');self.completion_big.setProperty('size','m');hv.addWidget(self.completion_big)
+        self.completion_bar=QProgressBar();self.completion_bar.setObjectName('bigbar');self.completion_bar.setTextVisible(False);self.completion_bar.setFixedHeight(14);self.completion_bar.setMaximum(10000);hv.addWidget(self.completion_bar)
+        self.completion_status=self.label('Open a save to see completion.','hint');self.completion_status.setWordWrap(True);hv.addWidget(self.completion_status)
+        self.completion_table=self.table(['Category','Requirement','Current','Target','Progress','Earned weight'])
+        h=self.completion_table.horizontalHeader();h.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents);h.setSectionResizeMode(1,QHeaderView.ResizeMode.Stretch)
+        for c in (0,5):self.completion_table.setColumnHidden(c,True)
+        self.completion_table.setObjectName('bigrows');self.completion_table.verticalHeader().setDefaultSectionSize(44);self.completion_table.setMinimumHeight(460);self.completion_table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        split=QHBoxLayout();split.setSpacing(20);l.addLayout(split,1);split.addWidget(self.completion_table,6)
+        cp=QFrame();cp.setObjectName('detailpanel');self.completion_panel=cp;cl=QVBoxLayout(cp);cl.setContentsMargins(22,16,22,18);cl.setSpacing(10);split.addWidget(cp,4)
+        self.comp_sub=self.label('','fieldlabel');cl.addWidget(self.comp_sub)
+        self.comp_title=QLabel(tr('Pick a requirement on the left'));self.comp_title.setObjectName('detailtitle');self.comp_title.setProperty('size','m');self.comp_title.setWordWrap(True);cl.addWidget(self.comp_title)
+        self.comp_big=QLabel('');self.comp_big.setObjectName('bignumber');cl.addWidget(self.comp_big)
+        self.comp_bar=QProgressBar();self.comp_bar.setObjectName('bigbar');self.comp_bar.setTextVisible(False);self.comp_bar.setFixedHeight(12);self.comp_bar.setMaximum(1000);cl.addWidget(self.comp_bar)
+        self.comp_state=QLabel('');self.comp_state.setObjectName('statechip');cl.addWidget(self.comp_state,0,Qt.AlignmentFlag.AlignLeft);self.comp_state.hide()
+        row=QHBoxLayout();cl.addLayout(row);row.addWidget(self.label('Set to','muted'));self.comp_value=QLineEdit();self.comp_value.setMinimumWidth(120);self.comp_value.returnPressed.connect(self.comp_set);row.addWidget(self.comp_value,1)
+        self.comp_set_btn=self.button('Set',self.comp_set);row.addWidget(self.comp_set_btn)
+        self.comp_finish=self.button('Finish this one',self.comp_finish_one,True);self.comp_finish.setMinimumHeight(44);cl.addWidget(self.comp_finish)
+        cl.addStretch(1);cl.addWidget(self.label('Whole checklist','section'))
+        row=FlowLayout(spacing=8);cl.addLayout(row)
         row.addWidget(self.button('Mark all complete…',self.complete_checklist,True))
-        row.addWidget(self.button('Preview selected requirement…',self.preview_requirement))
         row.addWidget(self.button('Trophies…',self.trophies_dialog))
         row.addWidget(self.button('Missed events…',self.missed_events))
+        self.completion_table.itemSelectionChanged.connect(self.comp_picked)
         l.addWidget(self.label('Finish activities','section'))
         row=FlowLayout(spacing=8);l.addLayout(row)
         from save_activities import add_gym_memberships, complete_meditation
@@ -869,7 +995,7 @@ class Window(BaseWindow):
         scroll=QScrollArea();scroll.setWidgetResizable(True);scroll.setFrameShape(QFrame.Shape.NoFrame);scroll.setWidget(cbox);l.addWidget(scroll,1);self.cond_edits={}
         brow=QHBoxLayout();l.addLayout(brow)
         self.cond_apply=self.button('Apply changes',self.cond_apply_changes,True);brow.addWidget(self.cond_apply)
-        brow.addWidget(self.button('Max all',lambda:self.cond_bulk(False)));brow.addWidget(self.button('Push past max…',lambda:self.cond_bulk(True)))
+        brow.addWidget(self.button('Max all',lambda:self.cond_bulk(False)));brow.addWidget(self.button('Push past max…',lambda:self.cond_bulk(True)));brow.addWidget(self.button('Repair body',self.cond_repair_body))   # v1.48
         self.cond_both=QCheckBox(mnemonic('Both characters'));self.cond_both.setToolTip(tr('Max all / Push past max apply to Lucia and Jason together'));brow.addWidget(self.cond_both);brow.addStretch(1)
         self.condition_table=self.table(['Character','Field','Value','Range','Notes']);l.addWidget(self.condition_table,1);self.condition_table.hide()
         for column,width in enumerate((145,180,100,165)):self.condition_table.setColumnWidth(column,width)
@@ -1005,13 +1131,22 @@ class Window(BaseWindow):
     def flow_set(self):
         import mission_editor as me
         i=self.flow_table.currentRow()
-        if not 0<=i<len(self.flow_rows):QMessageBox.information(self,tr('Missions'),tr('Select an unlock first.'));return
+        if not 0<=i<len(self.flow_rows):self.statusBar().showMessage(tr('Select an unlock first.'));return
         h,n,_=self.flow_rows[i];v=self.flow_pick.currentData()
-        if self.edit_current('Story-flow unlock',lambda s:me.set_flow_unlock(s,h,v)):self.refresh_missions()
+        if self.edit_current('Story-flow unlock',lambda s:me.set_flow_unlock(s,h,v)):
+            self.refresh_missions()
+            # v1.46 audit: an unlock set ahead of the story can keep its task from starting (seen with Streetart 1010)
+            if v:self.statusBar().showMessage(tr('Story-flow unlock set. Set ahead of the story, it can keep that task from starting; Undo takes it back.'))
     def make_nested(self):
-        p,l=self.page('Inventory','Everything your characters own. Search by name, or show only one kind of thing.');self.inventory_page=p;row=QHBoxLayout();l.addLayout(row);self.inv_filter=QLineEdit();self.inv_filter.setPlaceholderText(tr('Search, e.g. Sprunk, pistol, wardrobe…'));row.addWidget(self.inv_filter,1);self.inv_section=QComboBox();self.add_choices(self.inv_section,['Everything','Items','Weapons & tools','Wardrobe','Vehicles','Characters']);row.addWidget(self.inv_section);self.inv_editable=QCheckBox(mnemonic('Only things I can change'));self.inv_editable.setChecked(True);row.addWidget(self.inv_editable);self.inv_tech=QCheckBox(mnemonic('Technical columns'));row.addWidget(self.inv_tech);row.addWidget(self.button('Edit cash record…',self.cash));row.addWidget(self.button('Export CSV…',self.csv_export));self.inv=self.table(['Character','Section','Record ID','Container ref','Item hash','Name','In-game name','Slot','Quantity']);l.addWidget(self.inv,1)
+        p,l=self.page('Inventory','Everything your characters own. Search by name, or show only one kind of thing.');self.inventory_page=p;row=QHBoxLayout();l.addLayout(row);self.inv_filter=QLineEdit();self.inv_filter.setPlaceholderText(tr('Search, e.g. Sprunk, pistol, wardrobe…'));row.addWidget(self.inv_filter,1);self.inv_section=QComboBox();self.add_choices(self.inv_section,['Everything','Items','Weapons & tools','Wardrobe','Vehicles','Characters']);row.addWidget(self.inv_section);self.inv_editable=QCheckBox(mnemonic('Only things I can change'));self.inv_editable.setChecked(True);row.addWidget(self.inv_editable);self.inv_tech=QCheckBox(mnemonic('Technical columns'));row.addWidget(self.inv_tech);row.addWidget(self.button('Edit cash record…',self.cash));row.addWidget(self.button('Export CSV…',self.csv_export));self.inv=self.table(['Character','Section','Record ID','Container ref','Item hash','Name','In-game name','Slot','Quantity'])
+        isplit=QHBoxLayout();isplit.setSpacing(16);l.addLayout(isplit,1);isplit.addWidget(self.inv,3);self.inv.setObjectName('bigrows')   # v1.37: list + panel
+        ip=QFrame();ip.setObjectName('detailpanel');ip.setMaximumWidth(460);ipl=QVBoxLayout(ip);ipl.setContentsMargins(22,16,22,16);ipl.setSpacing(10);isplit.addWidget(ip,2);self.inv_panel=ip
+        self.inv_sub=self.label('','fieldlabel');ipl.addWidget(self.inv_sub)
+        self.inv_title=QLabel(tr('Nothing picked'));self.inv_title.setObjectName('detailtitle');self.inv_title.setProperty('size','m');self.inv_title.setWordWrap(True);ipl.addWidget(self.inv_title)
+        self.inv_big=QLabel('');self.inv_big.setObjectName('bignumber');ipl.addWidget(self.inv_big)
+        self.inv_facts=QLabel(tr('Pick something in the list to see it here.'));self.inv_facts.setObjectName('detailvalue');self.inv_facts.setWordWrap(True);self.inv_facts.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse);ipl.addWidget(self.inv_facts)
         for i,w in enumerate([58,80,140,105,80,185,150,150]):self.inv.setColumnWidth(i,w)
-        row=QHBoxLayout();l.addLayout(row);row.addWidget(self.label('New amount','muted'));self.inv_qty=QLineEdit();self.inv_qty.setPlaceholderText(tr('Pick an item first'));row.addWidget(self.inv_qty,1);self.inv_apply=self.button('Set amount',self.apply_inventory_qty,True);row.addWidget(self.inv_apply);self.inv_containers=set();self.inv.currentCellChanged.connect(self.inv_selected);self.inv_editable.toggled.connect(self.filter_inventory)
+        row=QVBoxLayout();ipl.addLayout(row);ipl.addStretch(1);row.addWidget(self.label('New amount','fieldlabel'));self.inv_qty=QLineEdit();self.inv_qty.setPlaceholderText(tr('Pick an item first'));row.addWidget(self.inv_qty,1);self.inv_apply=self.button('Set amount',self.apply_inventory_qty,True);row.addWidget(self.inv_apply);self.inv_containers=set();self.inv.currentCellChanged.connect(self.inv_selected);self.inv_editable.toggled.connect(self.filter_inventory)
         self.inv_count=self.label('No records loaded','hint');l.addWidget(self.inv_count);self.inv_filter.textChanged.connect(self.filter_inventory);self.inv_section.currentIndexChanged.connect(self.filter_inventory);self.inv_tech.toggled.connect(self.show_technical);self.show_technical(False);self.tabs.addWidget(self.scroll_page(p))
         p,l=self.page('Research results','Read-only report from comparison or forensic tools.');self.results=QPlainTextEdit();self.results.setReadOnly(True);self.results.setFont(QFont('Consolas',10));l.addWidget(self.results,1);row=QHBoxLayout();l.addLayout(row);row.addWidget(self.button('← Back',lambda:self.navigate(6),loaded=False));row.addStretch();row.addWidget(self.button('Save report…',self.save_report,loaded=False));self.tabs.addWidget(self.scroll_page(p))
     def sync_nav(self,i):
@@ -1108,9 +1243,19 @@ class Window(BaseWindow):
         self.theme_turn_box=QCheckBox(tr('3D page turns when you change page'))
         for box,act in ((self.theme_accent_box,self.accent_action),(self.theme_turn_box,self.turn_action)):
             box.setChecked(act.isChecked());box.toggled.connect(act.setChecked);act.toggled.connect(lambda on,b=box:b.isChecked()!=on and b.setChecked(on));cl.addWidget(box)
+        import update_check as _uc   # v1.34: opt-in update check (never downloads)
+        self.update_box=QCheckBox(tr('Check for a new version when the editor starts (only reads a small version file; nothing is downloaded or installed)'))
+        self.update_box.setChecked(self.settings.value('update_check',False) in (True,'true','1',1));self.update_box.toggled.connect(lambda on:self.settings.setValue('update_check',on))
+        urow=QHBoxLayout();cl.addWidget(self.update_box);cl.addLayout(urow)
+        self.update_now=self.button('Check for a new version now',lambda:self.check_updates(True));urow.addWidget(self.update_now)
+        self.update_page_btn=self.button('Open the download page',lambda:QDesktopServices.openUrl(QUrl(self.update_page)));self.update_page_btn.hide();urow.addWidget(self.update_page_btn);urow.addStretch(1)
+        self.update_page=''
+        if not _uc.UPDATE_URL:
+            for w_ in (self.update_box,self.update_now):w_.setEnabled(False);w_.setToolTip(tr('Not set up in this build yet.'))
         row=QHBoxLayout();cl.addLayout(row);row.addWidget(self.label('Text size','muted'));self.text_size_box=QComboBox();self.add_choices(self.text_size_box,list(themes.TEXT_SIZES))   # v1.09
         self.text_size_box.setCurrentText(self.settings.value('text_size','Large'));self.text_size_box.currentTextChanged.connect(lambda t:(self.settings.setValue('text_size',t),self.apply_theme()));row.addWidget(self.text_size_box);row.addStretch(1)
         fm=self.button('Focus mode: only the page (F11)',lambda:self.set_focus_mode(True));cl.addWidget(fm)
+        import tour as _tour;self.tour=None;cl.addWidget(self.button('Show the tour',self.show_tour))   # v1.29
         self.theme_cards={}
         for group,desc,names in themes.groups():   # v1.06: grouped
             title=f'{group}  ·  {desc}'
@@ -1118,10 +1263,138 @@ class Window(BaseWindow):
             for i,n in enumerate(names):
                 c=menu_shell.ThemeCard(n);c.clicked.connect(lambda _=False,n=n:self.set_theme(n));grid.addWidget(c,i//3,i%3);self.theme_cards[n]=c
         l.addStretch(1);self.add_page(p)
+        self.make_backups_page()
+    def make_backups_page(self):
+        '''v1.32: every backup Vice made (Save makes one each time; Export can too), newest first. Pick one to see what
+        it was and restore a copy to a NEW file. A backup is never changed or overwritten.'''
+        from PyQt6.QtWidgets import QProgressBar as _Bar
+        assert len(self.pages)==26,'Backups must be page 26'
+        p,l=self.page('Backups','Every backup Vice made of your saves, newest first. Restoring writes a copy to a new file; the backup itself is never changed.')
+        hero=QFrame();hero.setObjectName('detailpanel');hv=QVBoxLayout(hero);hv.setContentsMargins(22,14,22,14)
+        self.bk_big=QLabel('');self.bk_big.setObjectName('detailtitle');self.bk_big.setProperty('size','m');hv.addWidget(self.bk_big);l.addWidget(hero)
+        split=QHBoxLayout();split.setSpacing(16);l.addLayout(split,1)
+        self.bk_table=QTableWidget(0,3);self.bk_table.setObjectName('bigrows');self.bk_table.setHorizontalHeaderLabels([tr('Save'),tr('Made'),tr('Size')])
+        self.bk_table.verticalHeader().setVisible(False);self.bk_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.bk_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows);self.bk_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.bk_table.horizontalHeader().setSectionResizeMode(0,QHeaderView.ResizeMode.Stretch)
+        for c in (1,2):self.bk_table.horizontalHeader().setSectionResizeMode(c,QHeaderView.ResizeMode.ResizeToContents)
+        split.addWidget(self.bk_table,3)
+        pn=QFrame();pn.setObjectName('detailpanel');pn.setMaximumWidth(480);pv=QVBoxLayout(pn);pv.setContentsMargins(22,16,22,16);pv.setSpacing(10);split.addWidget(pn,2)
+        self.bk_sub=self.label('','fieldlabel');pv.addWidget(self.bk_sub)
+        self.bk_title=QLabel('');self.bk_title.setObjectName('detailtitle');self.bk_title.setProperty('size','m');self.bk_title.setWordWrap(True);pv.addWidget(self.bk_title)
+        self.bk_state=QLabel('');self.bk_state.setObjectName('statechip');pv.addWidget(self.bk_state,0,Qt.AlignmentFlag.AlignLeft)
+        self.bk_facts=QLabel('');self.bk_facts.setObjectName('detailvalue');self.bk_facts.setWordWrap(True);self.bk_facts.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse);pv.addWidget(self.bk_facts)
+        self.bk_restore=self.button('Restore to a new file…',self.backup_restore,True);self.bk_restore.setMinimumHeight(44);pv.addWidget(self.bk_restore)
+        self.bk_open=self.button('Open a copy in the editor',self.backup_open_copy);pv.addWidget(self.bk_open)
+        self.bk_folder=self.button('Show the folder',self.backup_show_folder);pv.addWidget(self.bk_folder)
+        pv.addStretch(1);pv.addWidget(self.button('Look again',self.refresh_backups))
+        self.bk_rows=[];self.bk_table.itemSelectionChanged.connect(self.backup_picked)
+        self.add_page(p)
+    def backup_folders(self):
+        '''Where Vice writes backups: Vice Backups next to each save it saved, and the app's own backups folder.'''
+        out=[]
+        loc=QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+        if loc:out.append(Path(loc)/'backups')
+        for x in ([str(self.source)] if getattr(self,'source',None) else [])+self.recent_paths():
+            f=Path(x);out.append((f if f.is_dir() else f.parent)/'Vice Backups')
+        seen=set();keep=[]
+        for f in out:
+            k=os.path.normcase(os.path.normpath(str(f)))
+            if k not in seen:seen.add(k);keep.append(f)
+        return keep
+    def refresh_backups(self):
+        from storage import list_backups
+        picked=self.bk_rows[self.bk_table.currentRow()]['path'] if 0<=self.bk_table.currentRow()<len(self.bk_rows) else None
+        rows=[]
+        for f in self.backup_folders():
+            try:rows.extend(list_backups(f,verify=True))
+            except OSError:pass
+        rows.sort(key=lambda e:e['modified'],reverse=True);self.bk_rows=rows
+        self.bk_big.setText(f'{len(rows)} BACKUP{"S" if len(rows)!=1 else ""}' if rows else tr('NO BACKUPS YET'))
+        self.bk_table.setRowCount(len(rows))
+        for i,e in enumerate(rows):
+            for c,v in enumerate((e['original_name'] or tr('(name not recorded)'),e['modified'][:16].replace('T','  '),f"{e['bytes']/1024/1024:.1f} MB")):
+                self.bk_table.setItem(i,c,QTableWidgetItem(v))
+        keep=next((i for i,e in enumerate(rows) if e['path']==picked),0 if rows else -1)
+        if keep>=0:self.bk_table.selectRow(keep)
+        self.backup_picked()
+    def backup_pick(self):
+        i=self.bk_table.currentRow();return self.bk_rows[i] if 0<=i<len(self.bk_rows) and self.bk_table.selectedItems() else None
+    def backup_picked(self):
+        e=self.backup_pick()
+        for b in (self.bk_restore,self.bk_open,self.bk_folder):b.setEnabled(e is not None)
+        if e is None:
+            self.bk_sub.setText(tr('BACKUP'));self.bk_title.setText(tr('Nothing picked'));self.bk_state.setText('');self.bk_state.hide()
+            self.bk_facts.setText(tr('Saving to the opened file always makes a backup first. Turn on Export › Back up source before exporting to keep one for exports too.'));return
+        ok=e.get('verified');self.bk_state.show();self.bk_state.setText(tr('CHECKED OK') if ok else tr('DAMAGED'));self.bk_state.setProperty('found',bool(ok));self.bk_state.style().unpolish(self.bk_state);self.bk_state.style().polish(self.bk_state)
+        self.bk_sub.setText(tr('BACKUP'));self.bk_title.setText((e['original_name'] or tr('(name not recorded)')).replace('_',' '))
+        self.bk_facts.setText(chr(10).join([f"Made {e['modified'].replace('T',' ')}",f"{e['bytes']:,} bytes",f"Fingerprint {e['sha256'][:16]}…",f"In {Path(e['path']).parent}"]))
+        self.bk_restore.setEnabled(bool(ok));self.bk_open.setEnabled(bool(ok))
+    def backup_restore(self,dest=None):
+        e=self.backup_pick()
+        if not e:return
+        if dest is None:
+            name=e['original_name'] or 'restored_save'+Path(e['path']).suffix
+            stem,ext=os.path.splitext(name);start=str(Path(self.recent_paths()[0]).parent/f'{stem} (restored){ext}') if self.recent_paths() else f'{stem} (restored){ext}'
+            dest,_=QFileDialog.getSaveFileName(self,tr('Restore backup to a new file'),start)
+            if not dest:return
+        from storage import restore_backup
+        try:out=restore_backup(e['path'],dest)
+        except FileExistsError:self.statusBar().showMessage(tr('That file already exists. Pick a new name; Restore never overwrites.'));return
+        except (OSError,ValueError) as exc:self.statusBar().showMessage(f'Not restored: {exc}');return
+        self.statusBar().showMessage(f'Restored a checked copy to {out}');return out
+    def backup_open_copy(self):
+        '''Open the backup through a temporary copy, so Save can never write over the backup itself.'''
+        import tempfile
+        e=self.backup_pick()
+        if not e:return
+        name=e['original_name'] or 'backup'+Path(e['path']).suffix
+        d=Path(tempfile.mkdtemp(prefix='vice_backup_'));dest=d/name
+        if self.backup_restore(str(dest)):self.open_path(str(dest))
+    def backup_show_folder(self):
+        e=self.backup_pick()
+        if e:QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(e['path']).parent)))
+    def refresh_hundred(self,loaded=True):
+        '''v1.35: the live 100% button in the header (about 60 ms; runs after every change).'''
+        import checklist
+        ok=False
+        if loaded:
+            try:pct,left,text=checklist.summary(self.current());self.hundred_btn.setText(text);ok=True
+            except Exception:pass
+        self.hundred_btn.setVisible(ok)
+    def open_checklist(self):
+        if not self.saves or getattr(self,'tour',None) is not None:return
+        import checklist;checklist.show(self,self.current())
+    def check_updates(self,manual=False):
+        '''v1.34: ask once in the background; the answer goes to the status bar (no pop-ups).'''
+        import update_check as uc,concurrent.futures as cf
+        if not uc.UPDATE_URL:
+            if manual:self.statusBar().showMessage(tr('The update check is not set up in this build.'))
+            return
+        if manual:self.statusBar().showMessage(tr('Checking for a new version…'))
+        fut=cf.ThreadPoolExecutor(1).submit(uc.fetch);self._update_future=fut
+        def poll():
+            if not fut.done():QTimer.singleShot(200,poll);return
+            try:new,msg=uc.message(fut.result(),VERSION);page=fut.result().get('page','')
+            except (OSError,ValueError) as exc:
+                if manual:self.statusBar().showMessage(f'Could not check for a new version: {exc}')
+                return
+            if new or manual:self.statusBar().showMessage(msg)
+            self.update_page=page if new else '';self.update_page_btn.setVisible(bool(self.update_page))
+        QTimer.singleShot(200,poll)
     def set_theme(self,name):
         self.settings.setValue('theme',name);self.apply_theme()
+    def fit_toolbar(self):
+        '''v1.44: text buttons in the top bar keep their full text width in every look (chunky looks clipped
+        "Open save…" to ")pen save…"); the save picker is the part that gives way.'''
+        h=getattr(self,'header_frame',None)
+        if h is None:return
+        for b in h.findChildren(QPushButton):
+            if b.text() and b.objectName() not in ('glyphbtn','iconbtn'):b.setMinimumWidth(0);b.setMinimumWidth(b.sizeHint().width())
+        self.slots.setMinimumWidth(150)
     def apply_theme(self):
         '''Apply the chosen theme (and the character accent if enabled); cheap when nothing changed.'''
+        QTimer.singleShot(0,self.fit_toolbar)
         if self.settings.value('menu_look_v1') is None:self.settings.setValue('menu_look_v1',True);self.settings.setValue('theme',menu_shell.MENU_THEME)   # v1.01: once
         name=self.settings.value('theme',menu_shell.MENU_THEME)
         if name not in themes.THEMES:name=menu_shell.MENU_THEME
@@ -1184,8 +1457,35 @@ class Window(BaseWindow):
             for it in sec.items:
                 name=tr(self.page_names[it.page]);entries.append((f'{name}   ·   {tr(title)}',it.page,None))
                 entries+=[(f'{name} › {tr(lab)}   ·   {tr(title)}',it.page,key) for key,lab in it.subs]
+        entries+=self.action_entries()   # v1.40: things you can do, not just pages
         entries+=self.search_entries()   # v0.66: everything editable in the open slot, in folders
         self.palette.set_entries(entries);self.palette.open(self.palette_button)
+    def action_entries(self):
+        '''v1.40: the palette also finds actions: goals, the 100% checklist, review, backups, the tour, update check.'''
+        import goals
+        A=tr('Actions');out=[(f'Show the tour   ·   {A}',25,('call','show_tour'),None),(f'Backups: restore an older copy   ·   {A}',26,None,None)]
+        if update_check_ready():out.append((f'Check for a new version   ·   {A}',25,('call','check_updates',True),None))
+        if self.saves:
+            out+=[(f'Is it ready? Check before exporting   ·   {A}',0,('call','check_ready'),None)]
+            out+=[(f'100% checklist: what is left   ·   {A}',22,('call','open_checklist'),None),(f'Review changes   ·   {A}',0,('call','review_changes'),None)]
+            out+=[(f'Goal: {title.title()} ({desc.rstrip(".")})   ·   {A}',0,('call','goal_preview',key),None) for key,title,desc,_ in goals.GOALS]
+        return out
+    def showEvent(self,event):
+        super().showEvent(event)
+        if not getattr(self,'_pad_started',False):   # v1.43: controller library (~0.7 s) after the first paint
+            self._pad_started=True
+            # v1.45: offscreen test windows never read the real controller on this PC (a pad plugged in or not changed results)
+            if QApplication.platformName()!='offscreen' or os.environ.get('VICE_PAD_IN_TESTS'):QTimer.singleShot(200,self.gamepad.start)
+    def check_ready(self):
+        '''v1.41: the export checks as pass / check / fail cards (nothing written); Export now… opens the Export menu.'''
+        if not self.saves or self.job:return
+        import readiness
+        saves,source=dict(self.saves),self.source_bytes
+        labels={n:[c.label for c in h.past] for n,h in self.histories.items()}   # v1.47: what each edit is (tested?)
+        self.run_job('Checking whether the save is ready',lambda:readiness.checks(saves,source,labels),
+                     lambda res:readiness.show(self,res,friendly_slot,lambda:QTimer.singleShot(0,self.export_button.showMenu)))
+    def show_tour(self):
+        import tour;tour.show(self,True)
     def search_entries(self):
         '''v0.66: search_index entries for the current slot, cached until the slot or its edits change.'''
         if not self.saves:return []
@@ -1248,7 +1548,7 @@ class Window(BaseWindow):
                     if not self.select_row_text(table,key[2],key[3] if len(key)>3 else 0,key[4] if len(key)>4 else None) and tries:QTimer.singleShot(100,lambda:pick(tries-1))
                 QTimer.singleShot(0,pick);QTimer.singleShot(350,lambda:pick(0))   # again after the page's own refresh
             elif key[0]=='call':
-                getattr(self,key[1])()
+                getattr(self,key[1])(*key[2:])   # v1.40: actions may carry arguments
         except Exception as e:self.statusBar().showMessage(str(e))
     def select_row_text(self,table,text,col=0,also=None):
         """Select and show the first row whose column `col` equals (or starts with) text; also=(column, text) must
@@ -1279,7 +1579,9 @@ class Window(BaseWindow):
             self.item_kind.setCurrentIndex(self.item_kind.findData({'pocket':'Pocket','tool':'Tools','storage':'Safehouse storage'}[sub]))
         self.sync_nav(page)
     def show_technical(self,on):
-        for c in (2,3,4):self.inv.setColumnHidden(c,not on)
+        for c in (2,3,4,5,7):self.inv.setColumnHidden(c,not on)   # v1.37: code name and slot live in the panel
+        self.inv.horizontalHeader().setSectionResizeMode(6,QHeaderView.ResizeMode.Stretch)
+        for c in (0,1,8):self.inv.horizontalHeader().setSectionResizeMode(c,QHeaderView.ResizeMode.ResizeToContents)
     def dragEnterEvent(self,event):
         if event.mimeData().hasUrls() and not self.job:event.acceptProposedAction()
     def dropEvent(self,event):
@@ -1307,6 +1609,7 @@ class Window(BaseWindow):
         if self.nav.currentRow()!=i:
             self.nav.setCurrentRow(i);return
         self.stack.setCurrentWidget(self.tabs if i in (4,7) else self.pages[i])
+        if i==26:self.refresh_backups()   # v1.32
         if i==4:
             self.tabs.setCurrentIndex(0)
             if self.saves:self.inventory()
@@ -1342,24 +1645,27 @@ class Window(BaseWindow):
         self.results.clear();fn()
         if self.results.toPlainText():self.stack.setCurrentWidget(self.tabs);self.tabs.setCurrentIndex(1)
     def compare(self):self.run_report(super().compare)
-    def readable_compare(self):
+    def readable_compare(self,choice=None,path=None):
+        '''v1.42 cards: compare this snapshot (with your edits) to another one; each difference is a before → after card.'''
         if not self.saves or self.job:return
+        import review_cards
         current=self.slots.currentText()
-        s=self.current();choices={f'Open snapshot: {n}':v for n,v in self.saves.items() if v is not s};file_label='Another decrypted file…'
-        choice,ok=QInputDialog.getItem(self,'Readable comparison','Compare the current staged snapshot with:',list(choices)+[file_label],0,False)
-        if not ok:return
+        s=self.current();choices={f'{friendly_slot(n)} (in this file)':(n,v) for n,v in self.saves.items() if v is not s};file_label='Another decrypted file…'
+        if choice is None:
+            choice=ask_choose(self,tr('Compare saves'),tr('Compare this save, with your changes, to:'),list(choices)+[file_label])
+            if choice is None:return
         if choice==file_label:
-            path,_=QFileDialog.getOpenFileName(self,'Decrypted save to compare',str(self.source.parent if self.source else ''),'All files (*)')
+            if path is None:path,_=QFileDialog.getOpenFileName(self,'Decrypted save to compare',str(self.source.parent if self.source else ''),'All files (*)')
             if not path:return
             def operation():
-                others=load(path)
                 snapshot=Save(s.build())
-                return '\n\n'.join(f'{current} (staged) → {Path(path).name} [{n}]\n'+'\n'.join('  '+x for x in change_compare(snapshot,v)) for n,v in others.items())
+                return [(f'{Path(path).name} · {friendly_slot(n)}',[],[review_cards.card(x) for x in change_compare(snapshot,v)]) for n,v in load(path).items()]
         elif choice in choices:
-            other=choices[choice]
-            def operation():return f'{current} (staged) → {choice[15:]}\n'+'\n'.join('  '+x for x in change_compare(Save(s.build()),Save(other.build())))
+            n,other=choices[choice]
+            def operation():return [(friendly_slot(n),[],[review_cards.card(x) for x in change_compare(Save(s.build()),Save(other.build()))])]
         else:return
-        self.run_job('Comparing saves',operation,self.show_report)
+        note=f'Left: {friendly_slot(current)} with your changes. Right: the other save. Nothing is written.'
+        self.run_job('Comparing saves',operation,lambda data:review_cards.show(self,data,title=tr('COMPARE SAVES'),note=note))
     def purchases_report(self):
         """Records the current snapshot has that an older one lacks, oldest first, grouped per action."""
         if not self.saves or self.job:return
@@ -1481,6 +1787,7 @@ class Window(BaseWindow):
         return [str(x) for x in (v if isinstance(v,list) else [v]) if x]
     def remember_recent(self,path):
         '''v1.19: the last 5 saves opened, shown on the start screen (paths stay in this PC's settings only).'''
+        if Path(str(path)).parent.name.startswith(('vice_backup_','vice-shots-')) or Path(str(path)).parent.parent.name.startswith('vice-shots-'):return   # v1.36: the editor's own throwaway copies stay off the list
         p=os.path.normpath(str(path));rows=[p]+[x for x in self.recent_paths() if os.path.normcase(os.path.normpath(x))!=os.path.normcase(p)]
         self.settings.setValue('recent_saves',rows[:5]);self.refresh_recent()
     def refresh_recent(self):
@@ -1490,6 +1797,12 @@ class Window(BaseWindow):
             if it.widget():it.widget().hide();it.widget().deleteLater()
         rows=[p for p in self.recent_paths() if os.path.exists(p)]
         self.recent_title.setVisible(bool(rows));self.recent_buttons=[]
+        import recovery;meta=recovery.read(self.recovery_file()) if not getattr(self,'saves',None) else None;self.rec_tile=None   # v1.33
+        if meta:
+            f=QFrame();f.setObjectName('detailpanel');h=QHBoxLayout(f);h.setContentsMargins(18,12,18,12)
+            t=QLabel(f"UNSAVED EDITS FROM LAST TIME  ·  {meta['count']} change(s) to {os.path.basename(meta['source'])}  ·  {meta['saved'].replace('T',' ')}");t.setObjectName('detailvalue');t.setWordWrap(True);h.addWidget(t,1)
+            b=self.button('Put them back',self.recover_edits,True);h.addWidget(b);h.addWidget(self.button('Throw away',self.discard_recovery))
+            self.recent_box.addWidget(f);self.rec_tile=f
         for p in rows:
             b=QPushButton(f'{os.path.basename(p.rstrip(chr(47)+chr(92)))}    ·    {os.path.dirname(p)}');b.setObjectName('tile');b.setMinimumHeight(46);b.setToolTip(p)
             b.clicked.connect(lambda _=False,x=p:self.open_with_picker(x));self.recent_box.addWidget(b);self.recent_buttons.append(b)
@@ -1579,7 +1892,8 @@ class Window(BaseWindow):
                 self.open_matching_decoded_zip(path,data)
                 return
             self.open_only=set(only) if only else None
-            self.set_source(path,data,saves,members);self.remember_recent(path)
+            self.set_source(path,data,saves,members);self.remember_recent(path);self.restore_last_page()
+            if getattr(self,'_pending_recovery',False):self.finish_recovery()   # v1.33
             rest=sum(1 for _,k in members if k=='Story save (not opened)')
             self.statusBar().showMessage(tr('Save loaded into memory. Nothing is written until you save or export.')+(f' {rest} other save(s) in this ZIP were not opened; saving keeps them as they are.' if rest else ''))
         self.run_job('Loading and validating save',operation,complete)
@@ -1873,7 +2187,53 @@ class Window(BaseWindow):
         if pending:
             if QMessageBox.question(self,tr('Close editor?'),'Edits in '+', '.join(Path(n).name for n in pending)+' have not been exported. They are kept only in memory and will be lost. Close anyway?')!=QMessageBox.StandardButton.Yes:event.ignore();return
         event.accept();self.settings.setValue('geometry',self.saveGeometry())
+        import recovery;recovery.clear(self.recovery_file())   # v1.33: a clean close keeps no crash copy
+        if QApplication.platformName()!='offscreen':self.save_view_state()   # v1.28 (offscreen test runs leave your settings alone)
+    def save_view_state(self):
+        '''v1.28: remember focus mode and the page you were on for the next start.'''
+        self.settings.setValue('focus_mode',bool(self.focus_mode));self.settings.setValue('last_page',int(self.nav.currentRow()))
+    def restore_last_page(self):
+        '''v1.28: after the first save of a run opens, go back to the page you were on last time.'''
+        if getattr(self,'_page_restored',False):return
+        self._page_restored=True
+        try:page=int(self.settings.value('last_page',0) or 0)
+        except (TypeError,ValueError):return
+        if 0<page<len(self.pages) and self.pages[page] is not None:self.nav_pick(page,None)
+    def recovery_file(self):
+        '''v1.33: where staged edits are kept against a crash. Offscreen (test) runs use their own temp file.'''
+        if QApplication.platformName()=='offscreen':
+            import tempfile;return Path(tempfile.gettempdir())/f'vice_recovery_test_{os.getpid()}.zip'
+        loc=QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)
+        return Path(loc or user_data_dir())/'recovery.zip'
+    def keep_recovery(self):
+        '''Write the staged edits now (called 2 s after the last change). Only removes the file once this run wrote it,
+        so opening another save does not throw away edits waiting to be put back.'''
+        import recovery
+        try:
+            if self.saves and any(x.edits for x in self.saves.values()):
+                recovery.write(self.recovery_file(),self.source,self.source_bytes,self.saves);self._rec_written=True
+            elif getattr(self,'_rec_written',False):
+                recovery.clear(self.recovery_file());self._rec_written=False
+        except OSError as exc:self.statusBar().showMessage(f'Could not keep a crash copy of your edits: {exc}')
+    def recover_edits(self):
+        import recovery
+        meta=recovery.read(self.recovery_file())
+        if not meta:self.refresh_recent();return
+        if not os.path.exists(meta['source']):self.statusBar().showMessage(f"The save the edits belong to is gone: {meta['source']}");return
+        self._pending_recovery=True;self.open_path(meta['source'])
+    def finish_recovery(self):
+        import recovery
+        self._pending_recovery=False
+        try:names=recovery.apply(self.recovery_file(),self.source_bytes,self.saves)
+        except ValueError as exc:self.statusBar().showMessage(str(exc));return
+        for n in names:self.histories.setdefault(n,History()).record('Edits put back after a crash',{},self.saves[n].edits)
+        self._rec_written=True;self.slot()
+        self.statusBar().showMessage(f'Put back your unsaved edits in {len(names)} save(s). Undo removes them.')
+    def discard_recovery(self):
+        import recovery
+        recovery.clear(self.recovery_file());self.refresh_recent();self.statusBar().showMessage(tr('Unsaved edits from last time thrown away.'))
     def update_state(self):
+        if hasattr(self,'rec_timer'):self.rec_timer.start()   # v1.33
         if hasattr(self,'accent_action'):self.apply_theme()   # v0.35: character accent follows the open snapshot
         loaded=bool(self.saves) and self.slots.currentText() in self.saves
         try:
@@ -1889,6 +2249,7 @@ class Window(BaseWindow):
         self.save_button.setEnabled(loaded and self.source is not None and self.source.is_file()
                                     and any(s.edits for s in self.saves.values()))
         self.dirty_label.setVisible(loaded)
+        self.refresh_hundred(loaded)   # v1.35
         if loaded:
             self.dirty_label.setObjectName('badge_dirty' if pending else 'badge_clean');self.dirty_label.setText(f'● Not exported: {", ".join(friendly_slot(n) for n in pending)}' if pending else '✓ No unexported changes');self.dirty_label.style().unpolish(self.dirty_label);self.dirty_label.style().polish(self.dirty_label)
         self.workspace_button.setEnabled(loaded and self.source_is_zip)
@@ -2015,7 +2376,8 @@ class Window(BaseWindow):
         try:target=money.limits(self.current(),a,ext)[1] if use_max else parse_amount(self.quick_edits[key].text())
         except ValueError as e:self.error(e);return
         target,note=money.fit(self.current(),a,target,ext)   # v0.76: worked out from the rest of the save
-        if self.edit_current('Balance',lambda s:money.set_balance(s,a.group,a.kind,target,False,True,big=big,extended=ext)):self.quick_edits[key].clear();self.statusBar().showMessage(f'{key}: set to ${target:,}'+(f' — {note}' if note else ''))
+        import evidence
+        if self.edit_current(evidence.balance_label(a.kind,target),lambda s:money.set_balance(s,a.group,a.kind,target,False,True,big=big,extended=ext)):self.quick_edits[key].clear();self.statusBar().showMessage(f'{key}: set to ${target:,}'+(f' — {note}' if note else ''))
     def apply_character(self):
         name=self.char_box.currentText()
         if self.edit_current('Character',lambda s:char_tools.set_active(s,name)):self.statusBar().showMessage(f'You will load in as {name}')
@@ -2057,6 +2419,24 @@ class Window(BaseWindow):
             rows=unlock_tools.cheat_rows(self.current())
             done=sum(status=='unlocked' for _,_,status in rows)
             self.statusBar().showMessage(f'{done}/{len(rows)} mapped cheat flags unlocked')
+    def goal_preview(self,key):
+        '''v1.30: work out on a copy what a goal would change, then show it in the goal panel with Do it / Not now.'''
+        if not self.saves or self.job:self.statusBar().showMessage(tr('Open a save first.'));return
+        import goals
+        _,title,desc,_steps=goals.goal(key);save=self.current()
+        def done(result):
+            self.goal_key=key;self.goal_title.setText(title);self.goal_sub.setText(tr('THIS WILL'))
+            self.goal_list.setText(chr(10).join(f'•  {t}: {what}' for t,what in result)+chr(10)+chr(10)+desc+' '+tr('Undo takes it all back in one step.'))
+            self.goal_panel.show();self.goal_apply.setEnabled(True);self.goal_apply.setFocus()
+        self.run_job(f'Working out what {title.title()} would change',lambda:goals.preview(save,key),done)
+    def goal_apply_now(self):
+        import goals
+        key=self.goal_key
+        if not key or not self.saves:return
+        out=[]
+        if self.edit_current('Goal: '+goals.goal(key)[1].title(),lambda s:out.extend(goals.run(s,key))):
+            self.goal_panel.hide();self.goal_key=None
+            self.statusBar().showMessage(f"{goals.goal(key)[1].title()}: "+'; '.join(w for _,w in out))
     def complete_collections(self):
         if not self.saves:return
         names_=[x[0] for _,_,r in discoveries.catalogue(self.current()) for x in r if not x[2]]
@@ -2064,7 +2444,7 @@ class Window(BaseWindow):
         self.edit_current('Complete collections',lambda s:discoveries.mark(s,names_))
     def save_names_path(self):
         saved=self.settings.value('save_names','')
-        return str(saved) if saved else str(Path(__file__).resolve().parent/'Vice Names'/'save_names.json')
+        return str(saved) if saved else str(user_data_dir()/'Vice Names'/'save_names.json')
     def custom_slot_names(self):
         """{snapshot key: your name} for the opened save (v0.66)."""
         import save_names
@@ -2505,6 +2885,31 @@ class Window(BaseWindow):
         m,n,_=self.swap_models[k]
         if QMessageBox.question(self,tr('Change model'),f"Change {v['model_name'] or 'this vehicle'} into a {n}?. This changes the inventory model ID only. The saved preset, fitted parts and linked payload stay in place. Incompatible combinations may fail to spawn or crash the game." + (" This model is outside the road-vehicle classes; delivery is unverified." if vehicle_tools.is_special(m) else ""))!=QMessageBox.StandardButton.Yes:return
         if self.edit_current('Vehicle model',lambda s:vehicle_tools.swap_model(s,v['group'],v['uid'],m)):self.refresh_vehicles();self.statusBar().showMessage(f'Vehicle changed to {n}')
+    def call_in_vehicle(self,choice=None,path=None,pick=None):
+        """v1.48: a garage car keeps its name in the phone app but brings an aircraft or military vehicle when called."""
+        i=self.vehicle_table.currentRow()
+        if not self.saves or not 0<=i<len(self.vehicle_rows):self.error(ValueError('Pick a car parked in one of your garages first'));return
+        v=self.vehicle_rows[i];file_label=tr('Another decrypted file…')
+        donors=vehicle_tools.call_donors(self.saves)
+        labels={f"{d['label']} · {friendly_slot(d['source'])}":d for d in donors}
+        if choice is None:
+            choice=ask_choose(self,tr('Call in with the phone'),tr('Add a car beside this one, in the same garage, that brings an aircraft or military vehicle when you call it with the phone (the app shows it under this car’s name). This car stays as it is. It needs a record the game wrote for that vehicle:'),list(labels)+[file_label])
+            if choice is None:return
+        if choice==file_label:
+            if path is None:path,_=QFileDialog.getOpenFileName(self,tr('Save holding the vehicle'),str(self.source.parent if self.source else ''),tr('Decrypted saves (*.zip *.jsav);;All files (*)'))
+            if not path:return
+            try:labels={f"{d['label']} · {Path(path).name}":d for d in vehicle_tools.call_donors(load(path))}
+            except (OSError,ValueError) as e:self.error(e);return
+            if not labels:self.statusBar().showMessage(tr('No aircraft or military vehicle record in that file. Use a save where the game has one (one you flew or drove).'));return
+            choice=pick or ask_choose(self,tr('Call in with the phone'),tr('Pick the vehicle:'),list(labels))
+            if choice is None:return
+        d=labels.get(choice)
+        if d is None:
+            self.statusBar().showMessage(tr('No aircraft or military vehicle record in this file. Pick Another decrypted file… with a save where the game has one.'));return
+        msg=[]
+        if self.edit_current('Call in: '+d['name'],lambda s:msg.append(vehicle_share.call_in(s,v['group'],v['uid'],d['raw']))):
+            self.refresh_vehicles()
+            self.statusBar().showMessage(msg[0]+'. '+tr("Call it with the phone outside in an open area, and don't open the garage door where it is parked (it can clip and explode).")+(' '+tr('A wheelchair called this way crashed a player’s game.') if d['model'] in vehicle_tools.WARN else ''))
     def missions_report(self):
         if not self.saves or self.job:return
         s=self.current();self.run_job('Reading mission tracker',lambda:chr(10).join(mission_tools.report(s)),self.show_report)
@@ -2580,6 +2985,7 @@ class Window(BaseWindow):
         if not names_:self.error(ValueError('Pick one or more unlocks first'));return
         if self.edit_current('Unlocks' if unlock else 'Locks',lambda s:unlock_tools.set_unlocked(s,names_,unlock)):self.refresh_unlocks();self.statusBar().showMessage(f"{'Unlocked' if unlock else 'Locked'} {len(names_)} entries")
     def refresh_collections(self):
+        keep={self.coll_rows[ix.row()][0] for ix in self.coll_table.selectionModel().selectedRows() if ix.row()<len(self.coll_rows)} if getattr(self,'coll_rows',None) else set()   # v1.21 keep picks
         self.coll_rows=[]
         if not self.saves:return
         try:cat=discoveries.catalogue(self.current())
@@ -2588,11 +2994,34 @@ class Window(BaseWindow):
         self.fill(self.coll_table,[(t,lab,'✓ Found' if f else '—') for n,t,lab,f in self.coll_rows])
         cur=self.coll_cat.currentData();self.coll_cat.blockSignals(True);self.coll_cat.clear();self.add_choices(self.coll_cat,['All collections']+[lab for _,lab,_ in cat]);self.coll_cat.setCurrentIndex(max(0,self.coll_cat.findData(cur)));self.coll_cat.blockSignals(False)
         self.filter_collections()
+        if keep:
+            from PyQt6.QtCore import QItemSelectionModel
+            sm=self.coll_table.selectionModel();sm.clearSelection()
+            for k,r in enumerate(self.coll_rows):
+                if r[0] in keep:sm.select(self.coll_table.model().index(k,0),QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
+        self.coll_picked()
+    def coll_picked(self):
+        '''v1.21: the panel shows the one picked entry, or how many are picked.'''
+        rows=[r for r in sorted({ix.row() for ix in self.coll_table.selectionModel().selectedRows() if not self.coll_table.isRowHidden(ix.row())}) if r<len(self.coll_rows)]
+        if len(rows)==1:
+            n,t,lab,f=self.coll_rows[rows[0]];self.coll_title.setText(t);self.coll_sub.setText(str(lab).upper())
+            self.coll_title.setProperty('size','s' if any(len(x)>18 for x in str(t).split()) else 'm')
+            self.coll_state.setText(tr('FOUND') if f else tr('NOT FOUND YET'));self.coll_state.setProperty('found',bool(f))
+        elif rows:
+            on=sum(bool(self.coll_rows[r][3]) for r in rows);self.coll_title.setText(f'{len(rows)} SELECTED');self.coll_title.setProperty('size','m')
+            self.coll_sub.setText(', '.join(sorted({self.coll_rows[r][2] for r in rows}))[:80].upper())
+            self.coll_state.setText(f'{on} FOUND · {len(rows)-on} NOT FOUND');self.coll_state.setProperty('found',on==len(rows))
+        else:self.coll_title.setText(tr('Pick one or more on the left'));self.coll_sub.setText('')
+        for x in (self.coll_state,self.coll_title):x.style().unpolish(x);x.style().polish(x)
+        self.coll_state.setVisible(bool(rows))
+        self.coll_do.setEnabled(bool(self.saves) and any(not self.coll_rows[r][3] for r in rows))
     def filter_collections(self,*_):
         q=self.coll_filter.text().strip().lower();c=self.coll_cat.currentData();miss=self.coll_missing.isChecked();n=0
         for i,(name,t,lab,f) in enumerate(self.coll_rows):
             show=(c in ('','All collections') or lab==c) and (not self.coll_group or lab.startswith(self.coll_group)) and (not miss or not f) and q in f'{name} {t} {lab}'.lower();self.coll_table.setRowHidden(i,not show);n+=show
-        done=sum(r[3] for r in self.coll_rows);self.coll_count.setText(f'{done} of {len(self.coll_rows)} found · {n} shown')
+        done=sum(bool(r[3]) for r in self.coll_rows);self.coll_count.setText(f'{done} of {len(self.coll_rows)} found · {n} shown')
+        self.coll_big.setText(f'{done:,} / {len(self.coll_rows):,} FOUND' if self.coll_rows else tr('OPEN A SAVE TO SEE YOUR COLLECTIONS'));self.coll_bar.setMaximum(max(1,len(self.coll_rows)));self.coll_bar.setValue(done)
+        if hasattr(self,'coll_title'):self.coll_picked()
     def apply_collections(self,shown):
         if shown:rows=[i for i in range(len(self.coll_rows)) if not self.coll_table.isRowHidden(i)]
         else:rows=sorted({ix.row() for ix in self.coll_table.selectionModel().selectedRows()})
@@ -2605,13 +3034,30 @@ class Window(BaseWindow):
         ok,why=quantity_editable(r,self.inv_containers,extended=extended) if r else (False,'Pick an item first')
         cap = (2**31-1 if extended else max_quantity(r)) if ok else None
         self.inv_apply.setEnabled(bool(self.saves) and ok);self.inv_qty.setPlaceholderText(f'Now {r.quantity:,}, up to {cap:,}' if ok else why)
+        self.inv_show(i,r,ok,cap,why)
+    def inv_show(self,i,r,ok,cap,why):
+        '''v1.37: the Inventory panel: friendly name big, who and where, the amount big, codes as facts.'''
+        if r is None:
+            self.inv_sub.setText('');self.inv_title.setText(tr('Nothing picked'));self.inv_big.setText('');self.inv_facts.setText(tr('Pick something in the list to see it here.'));return
+        cell=lambda c:(self.inv.item(i,c).text() if self.inv.item(i,c) else '')
+        who,sec,code,name,slot=cell(0),cell(1),cell(5),cell(6),cell(7)
+        self.inv_sub.setText(' · '.join(x for x in (who.upper(),sec.upper()) if x));self.inv_title.setText(name or code or tr('Unnamed record'))
+        self.inv_big.setText(f'×{r.quantity:,}')
+        import friendly;facts=[f'Kept in: {friendly.slot(slot)}' if slot else '',f'Code name: {code}' if code and code!=name else '',f'Record {cell(2)}' if cell(2) else '',
+               (f'You can set 0 to {cap:,}.' if ok else why)]
+        self.inv_facts.setText(chr(10).join(x for x in facts if x))
     def apply_inventory_qty(self):
         i=self.inv.currentRow()
         if not 0<=i<len(self.inv_rows):self.error(ValueError('Pick an item first'));return
         r=self.inv_rows[i]
         try:q=parse_amount(self.inv_qty.text(),'99')
         except ValueError as e:self.error(e);return
-        if self.edit_current('Item amount',lambda s:set_quantity(s,r,q,extended=self.extended_limits.isChecked())):self.inv_qty.clear();self.inventory();self.statusBar().showMessage(f'Amount set to {q}')
+        key=(r.owner,r.section,r.uid)
+        if self.edit_current('Item amount',lambda s:set_quantity(s,r,q,extended=self.extended_limits.isChecked())):
+            self.inv_qty.clear();self.inventory()
+            j=next((k for k,x in enumerate(self.inv_rows) if (x.owner,x.section,x.uid)==key),-1)   # v1.37: keep the pick
+            if j>=0 and not self.inv.isRowHidden(j):self.inv.setCurrentCell(j,6)
+            self.statusBar().showMessage(f'Amount set to {q}')
     def after_edit(self):
         self.nav_tree.invalidate()
         self.inv_slot=None;self.inv_rows=[];self.inv.setRowCount(0);self.inv_count.setText('Refresh inventory to view records');self.update_state();self.statusBar().showMessage(tr('Changes staged. Export a separate decrypted copy when ready.'))
@@ -3152,7 +3598,7 @@ class Window(BaseWindow):
         i=self.coll2_table.currentRow()
         if not 0<=i<len(self.coll2_rows) or not self.coll2_rows[i][5] or self.coll2_rows[i][5][2] is None:self.error(ValueError('Pick a collectible with a known location'));return
         h,lab,_,_,_,pos=self.coll2_rows[i]
-        if QMessageBox.question(self,tr('Go there'),f'Set where you load in to {lab} ({pos[0]:.0f}, {pos[1]:.0f})? The height is approximate.')!=QMessageBox.StandardButton.Yes:return
+        if QMessageBox.question(self,tr('Go there'),f'Set where you load in to {lab} ({pos[0]:.0f}, {pos[1]:.0f})? The height is approximate: a spot on a roof, an upper floor or a bridge can load you underneath it (seen on a PS5). World › Game save spots are safer.')!=QMessageBox.StandardButton.Yes:return
         if self.edit_current('Position: '+lab,lambda s:set_coords(s,(pos[0],pos[1],pos[2]))):self.statusBar().showMessage(f'You will load in at {lab}')
     def mark_collectibles(self, all_entries):
         if not self.saves or self.job:return
@@ -3164,6 +3610,8 @@ class Window(BaseWindow):
             return
         selected=None if all_entries else row
         prompt='Mark all supported collectibles found?' if all_entries else f'Mark {self.coll2_rows[row][1]} found?'
+        if all_entries or 'Trading cards' in map(str,self.coll2_rows[row]):   # v1.46 audit (Save Garage, PS5)
+            prompt+=' Trading cards are only marked found: the game does not give you the cards or the card sets.'
         if QMessageBox.question(self,tr('Mark collectibles found'),prompt)!=QMessageBox.StandardButton.Yes:return
         result=[]
         if self.edit_current('Mark collectibles found',lambda save:result.extend(collectible_tools.mark_found(save,selected))):
@@ -3207,6 +3655,8 @@ class Window(BaseWindow):
             self.statusBar().showMessage(f'{changed:,} stats changed · {skipped:,} outside the stored range')
 
     def refresh_stats2(self):
+        i=self.stat2_table.currentRow() if hasattr(self,'stat2_table') else -1   # v1.23: keep the picked stat picked
+        self._stat2_keep=(self.stat2_view[i]['table'],self.stat2_view[i]['index']) if 0<=i<len(getattr(self,'stat2_view',[])) else None
         self.stat2_all=[]
         if self.saves:
             try:self.stat2_all=statistics.all_rows(self.current())
@@ -3217,7 +3667,11 @@ class Window(BaseWindow):
     def filter_stat2(self,*_):
         q=self.stat2_filter.text().strip().lower();screen=self.stat2_screen.isChecked()
         self.stat2_view=[r for r in self.stat2_all if (not screen or r['on_screen']) and (not self.stat2_cat or r['card']==self.stat2_cat) and (not q or q in f"{r['label']} {r['item_text']} {r['scope_text']} {r['stat']} {r['item']}".lower())]
-        self.fill(self.stat2_table,[(r['label'],r['item_text'],r['scope_text'],self.format_stat2(r['value']),r['kind']) for r in self.stat2_view]);self.stat2_selected(-1)
+        self.fill(self.stat2_table,[(r['label'],r['item_text'],r['scope_text'],self.format_stat2(r['value']),r['kind']) for r in self.stat2_view])
+        keep=getattr(self,'_stat2_keep',None);self._stat2_keep=None
+        k=next((n for n,r in enumerate(self.stat2_view) if (r['table'],r['index'])==keep),-1) if keep else -1
+        if k>=0:self.stat2_table.setCurrentCell(k,0)
+        self.stat2_selected(k)
         self.stat2_count.setText(f"{len(self.stat2_view):,} shown of {len(self.stat2_all):,}")
 
     @staticmethod
@@ -3231,6 +3685,13 @@ class Window(BaseWindow):
         v=self.stat2_view[i]['value'] if ok else None
         self.stat2_value.setText(('yes' if v else 'no') if type(v) is bool else (str(v) if ok else ''))
         self.stat2_value.setPlaceholderText(tr(self.stat2_view[i]['kind'] if ok else 'Pick a statistic first'))
+        if hasattr(self,'stat2_title'):   # v1.23 panel
+            r=self.stat2_view[i] if 0<=i<len(self.stat2_view) else None
+            self.stat2_title.setText(r['label'] if r else tr('Pick a statistic on the left'))
+            self.stat2_title.setProperty('size','s' if r and any(len(x)>18 for x in str(r['label']).split()) else 'm');self.stat2_title.style().unpolish(self.stat2_title);self.stat2_title.style().polish(self.stat2_title)
+            self.stat2_sub.setText(f"{r['card']} · {r['kind']}".upper() if r else '')
+            self.stat2_big.setText(self.format_stat2(r['value']) if r else '')
+            self.stat2_facts.setText(' · '.join(x for x in (r['item_text'],r['scope_text']) if x) if r else '')
 
     def apply_stat2(self):
         i=self.stat2_table.currentRow()
@@ -3274,10 +3735,24 @@ class Window(BaseWindow):
         custom=self.custom_slot_names()
         for n,label in zip(self.slot_names,slot_labels(self.slot_names)):
             s=self.saves[n];d=slot_tools.describe(s);rows.append((f'{custom[n]} — {label}' if custom.get(n) else label,d['character'],d['in_game'],f"${d['bank']:,}",f"${d['cash']:,}",d['saved'],f'{len(s.edits)} block(s) staged' if s.edits else '—',self.companion_status.get(n,'—')))
-        self.fill(self.slot_table,rows)
+        keep=self.slot_names[self.slot_table.currentRow()] if 0<=self.slot_table.currentRow()<len(self.slot_names) and self.slot_table.selectionModel().selectedRows() else None
+        self.slot_rows=rows;self.fill(self.slot_table,rows)
+        k=self.slot_names.index(keep) if keep in self.slot_names else (self.slot_names.index(self.slots.currentText()) if self.saves and self.slots.currentText() in self.slot_names else -1)
+        if k>=0:self.slot_table.selectRow(k)
+        self.slot_picked()
         folder=self.library_folder();self.lib_rows=slot_tools.library(folder)
         self.lib_label.setText(f'Library folder: {folder}' if folder else 'Open a save first, or choose a library folder.')
         self.fill(self.lib_table,[(i.get('label','?'),i.get('character','?'),i.get('in_game','?'),f"${i.get('bank',0):,}",f"${i.get('cash',0):,}",i.get('stored','')) for _,i in self.lib_rows])
+    def slot_picked(self):
+        '''v1.26: the panel shows the picked save: who, when, money, staged changes and companion checks.'''
+        i=self.slot_table.currentRow();rows=getattr(self,'slot_rows',[])
+        ok=bool(self.slot_table.selectionModel().selectedRows()) and 0<=i<len(rows)
+        r=rows[i] if ok else None
+        self.slot_title.setText(r[0] if r else tr('Pick a save on the left'))
+        self.slot_sub.setText(f'{r[1]} · {r[2]}'.upper() if r else '')
+        self.slot_money.setText(f'{tr("Bank")} {r[3]}  ·  {tr("Cash")} {r[4]}' if r else '')
+        self.slot_facts.setText(chr(10).join((f'{tr("Saved")}: {r[5]}',f'{tr("Changes")}: {r[6]}',f'{tr("Companion files")}: {r[7]}')) if r else '')
+        for b in self.slot_actions:b.setEnabled(bool(r))
     def _pick_slot(self,title,exclude=None):
         names=[n for n in self.slot_names if n!=exclude]
         if not names:self.error(ValueError('This file has no other save slot. Open a file with several slots (one decrypted ZIP holds every slot you exported).'));return None
@@ -3450,7 +3925,7 @@ class Window(BaseWindow):
     def open_library(self):
         d=self.library_folder()
         if not d:self.error(ValueError('Open a save or choose a library folder first'));return
-        os.makedirs(d,exist_ok=True);os.startfile(d) if hasattr(os,'startfile') else None
+        os.makedirs(d,exist_ok=True);os.startfile(d) if hasattr(os,'startfile') else QDesktopServices.openUrl(QUrl.fromLocalFile(d))   # v1.20: Mac/Linux too
     def put_library(self):
         i=self.lib_table.currentRow()
         if not 0<=i<len(self.lib_rows):self.error(ValueError('Pick a save in the library first'));return
@@ -3466,6 +3941,7 @@ class Window(BaseWindow):
         if not self.saves:
             self.fill(self.completion_table,[])
             self.completion_status.setText('Open a save to see completion.')
+            self.completion_big.setText(tr('OPEN A SAVE TO SEE COMPLETION'));self.completion_bar.setValue(0);self.comp_picked()
             return
         try:progress=report(self.current())
         except (ValueError, KeyError, TypeError) as exc:
@@ -3485,6 +3961,47 @@ class Window(BaseWindow):
                   '—' if r.earned_weight is None else f'{r.earned_weight:.2f} / {r.weight:g}%') for r in progress['rows']])
 
         self.mark_editable_cells(self.completion_table,2,[r.editable for r in self.completion_rows])
+        rec=progress['recorded_percent'];self.completion_big.setText(f'{rec:.2f}% COMPLETE' if rec is not None else tr('COMPLETION UNAVAILABLE'));self.completion_bar.setValue(int(round((rec or 0)*100)))
+        keep=getattr(self,'_comp_keep',None);self._comp_keep=None   # v1.24: keep the picked requirement picked
+        k=next((n for n,r in enumerate(self.completion_rows) if r.key==keep),-1) if keep else -1
+        if k>=0:self.completion_table.setCurrentCell(k,1)
+        self.comp_picked()
+    def comp_row(self):
+        i=self.completion_table.currentRow();picked=self.completion_table.selectionModel().selectedIndexes()   # cells are editable: item selection
+        return self.completion_rows[i] if picked and 0<=i<len(self.completion_rows) else None
+    def comp_picked(self):
+        '''v1.24: the panel shows the picked checklist requirement.'''
+        r=self.comp_row()
+        self.comp_title.setText(r.label if r else tr('Pick a requirement on the left'))
+        self.comp_sub.setText(f'{r.group} · {r.weight:g}% OF THE TOTAL'.upper() if r else '')
+        if r:
+            cur='?' if r.value is None else f"{'≈' if r.inferred else ''}{r.value:g}"
+            self.comp_big.setText(f'{cur} / {r.target:g}'+(' %' if r.unit=='percent' else ''))
+            frac=0 if r.value is None or not r.target else min(1,r.value/r.target);self.comp_bar.setValue(int(frac*1000))
+            done=r.value is not None and r.value>=r.target
+            self.comp_state.setText(tr('DONE') if done else (tr('READ ONLY') if not r.editable else f'{frac*100:.0f}% THERE'));self.comp_state.setProperty('found',done)
+            self.comp_value.setText('' if r.value is None else f'{r.value:g}')
+        else:self.comp_big.setText('');self.comp_bar.setValue(0);self.comp_value.setText('')
+        self.comp_bar.setVisible(bool(r));self.comp_state.setVisible(bool(r));self.comp_state.style().unpolish(self.comp_state);self.comp_state.style().polish(self.comp_state)
+        ok=bool(r and r.editable and self.saves)
+        for x in (self.comp_value,self.comp_set_btn):x.setEnabled(ok)
+        self.comp_finish.setEnabled(ok and not (r.value is not None and r.value>=r.target))
+    def comp_set(self):
+        from completion import complete_activity
+        r=self.comp_row()
+        if not r or not r.editable:self.error(ValueError('Pick an editable requirement first'));return
+        try:target=(float if r.unit=='percent' else int)(self.comp_value.text().strip().replace(',',''))
+        except ValueError:self.error(ValueError('Enter a number'));return
+        self._comp_keep=r.key
+        if target!=r.value and self.edit_current(r.label,lambda save:complete_activity(save,r.key,target)):self.refresh_completion()
+    def comp_finish_one(self):
+        '''v1.24: finish the picked requirement (no pop-up: the new total shows in the banner, Undo takes it back).'''
+        from completion import complete_activity
+        r=self.comp_row()
+        if not r or not r.editable:return
+        self._comp_keep=r.key
+        if self.edit_current(r.label,lambda save:complete_activity(save,r.key)):
+            self.refresh_completion();self.statusBar().showMessage(f'{r.label}: finished. {self.completion_big.text().title()}.')
 
     def house_repairs(self):
         """v0.68: complete the five house repair tasks the way the game saves them (house_repairs.py)."""
@@ -3516,12 +4033,8 @@ class Window(BaseWindow):
         names = {'jumps': 'Stunt jumps', 'base': 'Base jumps', 'bridges': 'Under the bridge + knife flights'}
         text = '\n'.join(f'{names[k]}: {d} done, {f} found, of {r}' for k, (d, f, r) in sm.items())
         if choice is None:   # tests pass choice='found' / 'all' instead of clicking
-            box = QMessageBox(QMessageBox.Icon.Question, tr('Stunts'), text, parent=self)
-            found_btn = box.addButton(tr('Finish found stunts'), QMessageBox.ButtonRole.AcceptRole)
-            all_btn = box.addButton(tr('Every stunt'), QMessageBox.ButtonRole.AcceptRole)
-            box.addButton(QMessageBox.StandardButton.Cancel)
-            box.exec()
-            choice = {id(found_btn): 'found', id(all_btn): 'all'}.get(id(box.clickedButton()))
+            pick = ask_choose(self, tr('Stunts'), text, [tr('Finish found stunts'), tr('Every stunt')])
+            choice = {tr('Finish found stunts'): 'found', tr('Every stunt'): 'all'}.get(pick)
         if choice not in ('found', 'all'):
             return
         every = choice == 'all'
@@ -3551,12 +4064,8 @@ class Window(BaseWindow):
         groups = {'banks': ['fleeca', 'lombank', 'shorefront', 'otherbank', 'payday'], 'smash': ['jewelry', 'pawn'],
                   'stickups': ['liquor', 'convenience'], 'all': None}
         if choice is None:   # tests pass a key of groups instead of clicking
-            box = QMessageBox(QMessageBox.Icon.Question, tr('Robberies'), text, parent=self)
-            btns = {id(box.addButton(tr(t), QMessageBox.ButtonRole.AcceptRole)): k for k, t in
-                    (('banks', 'Banks + payday loans'), ('smash', "Smash 'n' grabs"), ('stickups', 'Stick-ups'), ('all', 'Everything'))}
-            box.addButton(QMessageBox.StandardButton.Cancel)
-            box.exec()
-            choice = btns.get(id(box.clickedButton()))
+            opts = {tr(t): k for k, t in (('banks', 'Banks + payday loans'), ('smash', "Smash 'n' grabs"), ('stickups', 'Stick-ups'), ('all', 'Everything'))}
+            choice = opts.get(ask_choose(self, tr('Robberies'), text, list(opts)))
         if choice not in groups:
             return
         changed = []
@@ -3596,6 +4105,7 @@ class Window(BaseWindow):
             self.error('Enter a value in the expected format and range.')
         else:
             if target!=requirement.value:
+                self._comp_keep=requirement.key
                 self.edit_current(requirement.label,lambda save:complete_activity(save,requirement.key,target))
         QTimer.singleShot(0,self.refresh_completion)
 
@@ -3683,7 +4193,7 @@ class Window(BaseWindow):
     def cond_apply_changes(self):
         if not self.saves or self.job:return
         from character_condition import apply
-        changes={};name=None
+        changes={};name=None;past=False
         try:
             for key,(r,e) in self.cond_edits.items():
                 if not r.editable:continue
@@ -3691,11 +4201,23 @@ class Window(BaseWindow):
                 if not text:continue
                 v=int(text) if type(r.value) is int else float(text)
                 if v!=r.value:changes[key]=v;name=r.character
+                if r.maximum is not None and v>r.maximum:past=True   # v1.48: past the normal limit (Extended limits)
         except ValueError:
             self.error('Enter numbers only.');return
         if not changes:self.statusBar().showMessage(tr('No changes to apply'));return
-        if self.edit_current('Character condition',lambda save:apply(save,name,allow_extended=self.extended_limits.isChecked(),**changes)):
+        if self.edit_current('Character condition past the normal maximum' if past else 'Character condition',lambda save:apply(save,name,allow_extended=self.extended_limits.isChecked(),**changes)):
             self.refresh_character_condition();self.statusBar().showMessage(f'{name}: updated {len(changes)} field(s)')
+    def cond_repair_body(self):
+        """v1.48: set the body value back to 4 x strength + weight where an older edit left it wrong (it stays stuck in the game)."""
+        if not self.saves or self.job:return
+        import character_condition as cc
+        names=['Lucia','Jason'] if self.cond_both.isChecked() or getattr(self,'cond_idx',0)==2 else [('Lucia','Jason')[getattr(self,'cond_idx',0)]]
+        found={n:p for n in names for p in [cc.body_problem(self.current(),n)] if p}
+        if not found:
+            self.statusBar().showMessage(tr('Body: ')+', '.join(names)+tr(' already match their strength and weight; nothing to repair.'));return
+        if self.edit_current('Repair body',lambda s:[cc.repair_body(s,n) for n in found]):
+            self.refresh_character_condition()
+            self.statusBar().showMessage('; '.join(f'{n}: body value {b} → {w} (strength {st})' for n,(st,b,w) in found.items())+'. '+tr('The body can change in the game again (gym, eating).'))
     def cond_bulk(self,past):
         if not self.saves or self.job:return
         import condition_bulk
@@ -3712,6 +4234,9 @@ class Window(BaseWindow):
                 r=max_relationship(save)
                 if r:log.append(f'relationship {r[0]}, level {r[1]}')
         if self.edit_current('Push past max' if past else 'Max all',go):
+            # v1.46 audit (PS5 tests by Save Garage): say what the game does with two of these values
+            if 'Lucia' in names:log.append(tr('Lucia’s criminal profile may stay as the story set it'))
+            log.append(tr('armour shows in the game only while a vest is worn (Wear the vest)'))
             self.refresh_character_condition();self.statusBar().showMessage(' · '.join(log))
 
     def edit_character_condition(self,item):
@@ -3735,7 +4260,7 @@ class Window(BaseWindow):
         self.refresh_outfits(keep=False)
     def wd_names_path(self):
         saved=self.settings.value('outfit_names','')
-        return str(saved) if saved else str(Path(__file__).resolve().parent/'Vice Outfits'/'outfit_names.json')
+        return str(saved) if saved else str(user_data_dir()/'Vice Outfits'/'outfit_names.json')
     def wd_load_names(self):
         if self.wd_names is None:
             try:self.wd_names=wardrobe_tools.read_names(self.wd_names_path())
@@ -4111,6 +4636,7 @@ class Window(BaseWindow):
         if self.edit_current('Grant garages',lambda s:n.append(pg.grant(s,ids))):
             self.refresh_scooter();self.statusBar().showMessage(f'{n[0]} garage(s) granted. Use Move to garage to park cars there.')
     def refresh_scooter(self):
+        i=self.sb_table.currentRow();keep=(self.sb_rows[i]['group'],self.sb_rows[i]['uid']) if 0<=i<len(getattr(self,'sb_rows',[])) else None   # v1.25 keep the pick
         self.sb_rows=[]
         self.sb_garages=[]
         self.sb_sources=set()
@@ -4132,6 +4658,21 @@ class Window(BaseWindow):
                                     for g in self.sb_garages if g['empty_space']])
         self.fill(self.sb_table,[(r['model_name'],r['where'],r['plate'] or '—',r['driver'] or '—',r['slot']) for r in self.sb_rows])
         self.filter_sb()
+        k=next((n for n,r in enumerate(self.sb_rows) if (r['group'],r['uid'])==keep),-1) if keep else -1
+        if k>=0 and not self.sb_table.isRowHidden(k):self.sb_table.selectRow(k)
+        inside=sum(r['where']!='Out in the world' for r in self.sb_rows)
+        self.sb_big.setText(f"{len(self.sb_rows)} VEHICLES · {inside} IN GARAGES" if self.saves else tr('OPEN A SAVE TO SEE YOUR VEHICLES'))
+        self.sb_picked()
+    def sb_picked(self):
+        '''v1.25: the panel shows the picked vehicle: model, plate badge, where, slot and last driver.'''
+        i=self.sb_table.currentRow();ok=bool(self.sb_table.selectionModel().selectedRows()) and 0<=i<len(self.sb_rows) and not self.sb_table.isRowHidden(i)
+        r=self.sb_rows[i] if ok else None
+        self.sb_title.setText(r['model_name'] if r else tr('Pick a vehicle on the left'))
+        sp=friendly_space(r['slot']) if r else '';self.sb_sub.setText((r['where']+(f' · {sp}' if sp.startswith('Space') else '')).upper() if r else '')   # unnamed slot hashes stay out
+        self.sb_plate.setText((r['plate'] or '').strip() if r else '');self.sb_plate.setVisible(bool(r and (r['plate'] or '').strip()))
+        self.sb_facts.setText(f"{tr('Last driver')}: {r['driver'] or '—'}" if r else '')
+        for x in (self.sb_swap_btn,self.sb_edit_btn):x.setEnabled(bool(r) and bool(self.saves))
+        self.update_sb_move()
 
     def pick_sb_where(self,where):
         self.sb_where=where
@@ -4191,7 +4732,7 @@ class Window(BaseWindow):
         try:k=self.sb_model.picked('a model')
         except ValueError as e:self.error(e);return
         v=self.sb_rows[i];m,n,_=self.sb_models[k]
-        if QMessageBox.question(self,tr('Change model'),f"Change {v['model_name']} ({v['where']}) into a {n}?. This changes the inventory model ID only. The saved preset, fitted parts and linked payload stay in place. Incompatible combinations may fail to spawn or crash the game." + (" This model is outside the road-vehicle classes; delivery is unverified." if vehicle_tools.is_special(m) else ""))!=QMessageBox.StandardButton.Yes:return
+        # v1.25: no confirm pop-up; Undo takes it back
         if self.edit_current('Vehicle model',lambda s:vehicle_tools.swap_model(s,v['group'],v['uid'],m)):self.refresh_scooter();self.statusBar().showMessage(f'Vehicle changed to {n}')
     def sb_open_vehicles(self):
         index=self.sb_table.currentRow()
@@ -4232,6 +4773,7 @@ class Window(BaseWindow):
         try:n,rows=gamedb.export(str(Path(d)/'Vice_Database'));QMessageBox.information(self,tr('Game data'),f'Exported {n} tables ({rows:,} rows) to {Path(d)/"Vice_Database"}')
         except Exception as e:self.error(e)
     def refresh_challenges(self):
+        keep={self.chal_rows[ix.row()][0] for ix in self.chal_table.selectionModel().selectedRows() if ix.row()<len(self.chal_rows)} if getattr(self,'chal_rows',None) else set()   # v1.22 keep picks
         self.chal_rows=[]
         if self.saves:
             try:self.chal_rows=[r for r in challenge_tools.rows(self.current()) if r[5]]
@@ -4249,22 +4791,39 @@ class Window(BaseWindow):
             completed,total=counts.get(group,(0,0))
             counts[group]=(completed+done,total+1)
         self.track_summary.setText(' · '.join(f'{tr(group)} {done}/{total}' for group,(done,total) in counts.items()))
-        done=sum(r[4] for r in self.chal_rows);self.chal_summary.setText(f'{done} of {len(self.chal_rows)} challenges completed' if self.chal_rows else 'Open a save to see your challenges.')
+        done=sum(bool(r[4]) for r in self.chal_rows);self.chal_summary.setText(f'{done} of {len(self.chal_rows)} challenges completed' if self.chal_rows else 'Open a save to see your challenges.')
+        self.chal_big.setText(f'{done} / {len(self.chal_rows)} CHALLENGES DONE' if self.chal_rows else tr('OPEN A SAVE TO SEE YOUR CHALLENGES'));self.chal_bar.setMaximum(max(1,len(self.chal_rows)));self.chal_bar.setValue(done)
+        if keep:
+            from PyQt6.QtCore import QItemSelectionModel
+            sm=self.chal_table.selectionModel();sm.clearSelection()
+            for k,r in enumerate(self.chal_rows):
+                if r[0] in keep:sm.select(self.chal_table.model().index(k,0),QItemSelectionModel.SelectionFlag.Select|QItemSelectionModel.SelectionFlag.Rows)
+        self.chal_picked()
+    def chal_picked(self):
+        '''v1.22: the panel shows the one picked challenge (with what to do), or how many are picked.'''
+        rows=[r for r in sorted({ix.row() for ix in self.chal_table.selectionModel().selectedRows() if not self.chal_table.isRowHidden(ix.row())}) if r<len(self.chal_rows)]
+        if len(rows)==1:
+            _,g,t,d,done,_=self.chal_rows[rows[0]];self.chal_title.setText(t);self.chal_sub.setText(str(g).upper());self.chal_goal.setText(d or '')
+            self.chal_state.setText(tr('DONE') if done else tr('NOT DONE YET'));self.chal_state.setProperty('found',bool(done))
+        elif rows:
+            on=sum(bool(self.chal_rows[r][4]) for r in rows);self.chal_title.setText(f'{len(rows)} SELECTED');self.chal_goal.setText('')
+            self.chal_sub.setText(', '.join(sorted({self.chal_rows[r][1] for r in rows}))[:80].upper())
+            self.chal_state.setText(f'{on} DONE · {len(rows)-on} NOT DONE');self.chal_state.setProperty('found',on==len(rows))
+        else:self.chal_title.setText(tr('Pick one or more on the left'));self.chal_sub.setText('');self.chal_goal.setText('')
+        self.chal_state.setVisible(bool(rows));self.chal_state.style().unpolish(self.chal_state);self.chal_state.style().polish(self.chal_state)
+        self.chal_do.setEnabled(bool(self.saves) and bool(rows))
     def pick_chal_cat(self,g):self.chal_cat=g;self.chal_chips.select(g);self.filter_chal()
     def filter_chal(self,*_):
         n=0
         for i,r in enumerate(self.chal_rows):show=not self.chal_cat or r[1]==self.chal_cat;self.chal_table.setRowHidden(i,not show);n+=show
         self.chal_count.setText(f'{n} shown')
+        if hasattr(self,'chal_title'):self.chal_picked()
     def complete_challenges(self,shown):
         if shown:idx=[i for i in range(len(self.chal_rows)) if not self.chal_table.isRowHidden(i)]
         else:idx=sorted({ix.row() for ix in self.chal_table.selectionModel().selectedRows()})
         records=[self.chal_rows[i] for i in idx if 0<=i<len(self.chal_rows)]
-        if not records:QMessageBox.information(self,tr('Challenges'),tr('Pick challenges to complete.'));return
-        ids=[entry[0] for entry in records]
-        count=sum(not entry[4] for entry in records)
-        prompt=(f'Complete {count} challenge(s) and sync the tracked counts?' if count else
-                'The selected challenges are done. Sync the saved challenge counts from the completion flags?')
-        if QMessageBox.question(self,tr('Complete challenges'),prompt)!=QMessageBox.StandardButton.Yes:return
+        if not records:self.statusBar().showMessage(tr('Pick challenges to complete.'));return
+        ids=[entry[0] for entry in records]   # v1.22: no confirm pop-up; Undo takes it back
         n=[0]
         def go(s):n[0]=challenge_tools.complete(s,ids)
         if self.edit_current('Complete challenges',go):
@@ -4279,7 +4838,7 @@ class Window(BaseWindow):
             try:self.vehicle_rows=vehicle_tools.vehicles(self.current())
             except Exception as e:self.statusBar().showMessage(str(e))
         specials={(d['group'],d['uid']):d for d in (vehicle_share.details(self.current()) if self.saves else [])}
-        self.fill(self.vehicle_table,[(v['model_name'] or v['model'],v['plate'].strip() if v['plate'] else 'no plate',friendly_storage(v['storage']),friendly_space(v['slot']),(specials.get((v['group'],v['uid'])) or {}).get('preset_name') or '—',v['payload'] or '—') for v in self.vehicle_rows])
+        self.fill(self.vehicle_table,[((v['model_name'] or v['model'])+(f" → {v['calls_in']}" if v.get('calls_in') else ''),v['plate'].strip() if v['plate'] else 'no plate',friendly_storage(v['storage']),friendly_space(v['slot']),(specials.get((v['group'],v['uid'])) or {}).get('preset_name') or '—',v['payload'] or '—') for v in self.vehicle_rows])
         self.filter_vehicles()
         self.vehicle_selected(-1)
         if keep:
@@ -4335,11 +4894,11 @@ class Window(BaseWindow):
             if not places:raise ValueError('This save has no vehicle storage to insert into')
         except ValueError as e:self.error(e);return
         labels=[f'{friendly_storage(label)} ({p & 0xffffffff:08X})' for _,p,label in places]
-        choice,ok=QInputDialog.getItem(self,tr('Insert vehicle'),f'{what}\n\nPut it in:',labels,0,False)
-        if not ok or choice not in labels:return
+        choice=ask_choose(self,tr('Insert vehicle'),what+'\n\nPut it in:',labels)   # v1.45: in-window question
+        if choice not in labels:return
         g,p,_=places[labels.index(choice)];n=int(self.space_box.currentText())
         if self.edit_current('Insert vehicle',lambda s:vehicle_share.insert_code(s,code,g,p,n)):
-            self.refresh_vehicles();self.statusBar().showMessage(f'Inserted {what}')
+            self.refresh_vehicles();self.statusBar().showMessage(f'Inserted {what}. Its plate is NEW1; change it on the Vehicles page.')
     def filter_vehicles(self,*_):
         query=self.vehicle_filter.text()
         words=query.casefold().split() if isinstance(query,str) else []
@@ -4367,6 +4926,10 @@ class Window(BaseWindow):
         plate=self.vehicle_rows[i]['plate'] if ok else None
         self.vehicle_plate_badge.setText(plate.rstrip() if plate and plate.strip() else '');self.vehicle_plate_badge.setVisible(bool(plate and plate.strip()))
         for k,c in (('Stored at',2),('Space',3),('Special version',4),('Payload ID',5)):self.vehicle_facts[k].setText(cell(c))
+        why=self.vehicle_rows[i].get('plate_why') if ok else None   # v1.45: say why a plate edit would not show in the game
+        if hasattr(self,'plate_note'):
+            self.plate_note.setText(tr('Plate can’t be changed here: ')+vehicle_tools.PLATE_WHY.get(why,'') if why else tr('A new plate shows in the game for this car (it is parked in a garage spot).') if ok else '')
+            self.plate_apply.setEnabled(ok and not why);self.plate_value.setEnabled(ok and not why)
         n=sum(not t.isRowHidden(r) for r in range(len(self.vehicle_rows)))
         self.vehicle_count.setText(f'{n} of {len(self.vehicle_rows)} vehicles' if self.vehicle_rows else tr('No stored vehicles in this save'))
     def remove_trackers(self):
@@ -4399,11 +4962,12 @@ class Window(BaseWindow):
             rows=[index.row() for index in self.vehicle_table.selectionModel().selectedRows()
                   if not self.vehicle_table.isRowHidden(index.row())]
             if not rows:rows=[self.vehicle_table.currentRow()]
-        payloads={int(self.vehicle_rows[row]['payload'],16) for row in rows
-                  if 0<=row<len(self.vehicle_rows) and self.vehicle_rows[row]['payload']
-                  and self.vehicle_rows[row]['plate'] is not None}
+        picked=[self.vehicle_rows[row] for row in rows if 0<=row<len(self.vehicle_rows)]
+        payloads={int(v['payload'],16) for v in picked if not v.get('plate_why')}   # v1.45: only plates the game keeps
+        skipped=[v for v in picked if v.get('plate_why')]
         if not payloads:
-            self.error('Select one or more vehicles with editable plates.')
+            why=vehicle_tools.PLATE_WHY.get(skipped[0]['plate_why'],'') if skipped and not all_vehicles else ''
+            self.statusBar().showMessage(tr('The game would ignore a new plate on this car. ')+why if why else tr('No car here has a plate the game keeps: only cars parked in a garage spot with a real plate.'))
             return
         plate=self.plate_value.text()
         if all_vehicles and QMessageBox.question(self,tr('Apply to all plates'),
@@ -4413,7 +4977,7 @@ class Window(BaseWindow):
                 vehicle_tools.set_plate(save,payload,plate)
         if self.edit_current('Licence plates',apply):
             self.refresh_vehicles()
-            self.statusBar().showMessage(f'Updated {len(payloads)} plate(s).')
+            self.statusBar().showMessage(f'Updated {len(payloads)} plate(s).'+(f' Skipped {len(skipped)} the game would ignore (not parked in a garage spot, or a stand-in plate).' if skipped else ''))
 
     def refresh_stats(self):
         self.stat_rows=[]
@@ -4516,10 +5080,11 @@ class Window(BaseWindow):
         except Exception as e:self.error(e)
         self.record_change('Add ammunition',before)
     def refresh_map(self):
-        if not self.saves:self.map_label.setText('Open a save to see how much of Leonida you have uncovered.');self.map_regions.setText('');return
+        if not self.saves:self.map_label.setText('Open a save to see how much of Leonida you have uncovered.');self.map_regions.setText('');self.world_big.setText(tr('OPEN A SAVE TO SEE YOUR WORLD'));self.world_bar.setValue(0);return
         try:a,at,r,rt,regs=map_reveal.status(self.current())
         except Exception as e:self.map_label.setText(f'Map data not readable: {e}');self.map_regions.setText('');return
         self.map_label.setText(f'Areas uncovered: {a} of {at} ({100*a//at}%)   ·   Regions: {r} of {rt}')
+        self.world_big.setText(f'LEONIDA {100*a//at}% UNCOVERED · {r} / {rt} REGIONS');self.world_bar.setMaximum(at+rt);self.world_bar.setValue(a+r)
         miss=[n for n,f in regs if not f];self.map_regions.setText(('Regions still hidden: '+', '.join(miss)) if miss else 'Every region uncovered.')
         self.map_all.setEnabled(a<at or r<rt)
     def discover_places(self):
@@ -4551,6 +5116,8 @@ class Window(BaseWindow):
         except Exception as e:self.statusBar().showMessage(str(e))
         try:self.date_value.setText(str(clock(self.current())))
         except Exception as e:self.statusBar().showMessage(str(e))
+        try:self.world_sub.setText(f"{tr('Loading in at')} {', '.join(w.text() for w in self.xyz)}  ·  {self.date_value.text()}")
+        except Exception:pass
         try:
             import upkeep
             now=upkeep.season(self.current());self.season_label.setText(tr('Current season: ')+tr(now))
@@ -4697,6 +5264,10 @@ class Window(BaseWindow):
         super().cash();self.update_state()
     def review_changes(self):
         if not self.saves:return
+        if QApplication.platformName()!='offscreen' or getattr(self,'_cards_in_tests',False):   # v1.31: before/after cards
+            import review_cards
+            if getattr(self,'tour',None) is None:review_cards.show(self,review_cards.sections(self.saves,change_review,LABELS,self.histories))
+            return
         lines=[]
         for name,s in self.saves.items():
             lines.append(f'{name} — {len(s.edits)} staged')
@@ -4720,6 +5291,8 @@ class Window(BaseWindow):
                 with open(p,'x',encoding='utf-8') as f:f.write(self.results.toPlainText())
                 self.statusBar().showMessage(tr('Report saved.'))
             except Exception as e:self.error(e)
+def update_check_ready():
+    import update_check;return bool(update_check.UPDATE_URL)
 def install_error_dialog():
     """v0.67: PyQt6 aborts the whole app on an exception inside a slot. Show it in a dialog instead (the windowless
     start has no console), so the user can report the message and keep working."""
@@ -4817,6 +5390,13 @@ def startup_style():
         return themes.use(name if name in themes.THEMES else menu_shell.MENU_THEME,None)
     except Exception:
         return STYLE
+
+
+def user_data_dir():
+    '''v1.20: where slot and outfit names live. Next to the editor when run from source; in a packaged build (PyInstaller
+    unpacks to a temporary folder that is deleted on exit) a "Vice Save Editor" folder in the user's home.'''
+    if getattr(sys,'frozen',False):return Path.home()/'Vice Save Editor'
+    return Path(__file__).resolve().parent
 
 
 def set_windows_app_id():

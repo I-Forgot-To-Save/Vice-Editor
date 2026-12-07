@@ -62,6 +62,14 @@ _FITNESS = {
 }
 _ATTRIBUTES = '$0x749dbb9e'
 _MUSCLE_MASS, _MUSCLE_PER_LEVEL = '$0x98a91935', 4   # v0.66: physique muscle mass, 4 per strength level
+_WEIGHT_TOP = 3   # v1.48: the weight part of the body value runs 0..3
+
+
+def body_value(strength, weight):
+    """The physique body value the game keeps: 4 x strength level + weight (0..3; anything else is clamped)."""
+    return _MUSCLE_PER_LEVEL * strength + max(0, min(_WEIGHT_TOP, weight))
+
+
 _CAPACITIES = {
     'health_capacity': (0, 'healthmax', 'Health capacity'),
     'stamina_capacity': (1, 'staminamax', 'Stamina capacity'),
@@ -214,6 +222,48 @@ def _fitness_entries(save, stat_rows):
     return result
 
 
+def _stat(save, name, counter, item, stat_rows=None):
+    """One character's leveled-stat row (stats.all_rows dict), or None."""
+    rows = stats.all_rows(save) if stat_rows is None else stat_rows
+    key = ('$0x085ee24c', joaat(counter), joaat(item), joaat('char' + name.lower()))
+    found = [r for r in rows if r['identity'] == key and type(r['value']) is int]
+    return found[0] if len(found) == 1 else None
+
+
+def weight_level(save, name, stat_rows=None):
+    """The weight level the game keeps in the stats (currentlevel.weight, 0..3), or None if the save has no such row."""
+    r = _stat(save, name, 'currentlevel', 'weight', stat_rows)
+    return max(0, min(_WEIGHT_TOP, r['value'])) if r else None
+
+
+def body_problem(save, name):
+    """v1.48: (strength, body value, what it should be) when the body value isn't 4 x strength + weight, else None.
+    The game never works the body value out again, so a wrong one leaves the character unable to gain or lose muscle
+    or fat (Save Garage, Dec 2026). Every game-written sample matches; the editors of the time left the mismatches."""
+    if _PHYSIQUE not in save.entries: return None
+    record = _physique(save.block(_PHYSIQUE)).get(_PHYSIQUE_OWNER[name], {})
+    level, body = record.get(_FITNESS['strength_level'][2]), record.get(_MUSCLE_MASS)
+    if type(level) is not int or type(body) is not int: return None
+    want = body_value(level, weight_level(save, name) or 0)
+    return None if body == want else (level, body, want)
+
+
+def repair_body(save, name):
+    """Write the body value from the strength and weight levels the save holds, and the strength into the stats copy."""
+    problem = body_problem(save, name)
+    if problem is None: return False
+    level, _, want = problem
+    obj = save.block(_PHYSIQUE); record = _physique(obj)[_PHYSIQUE_OWNER[name]]
+    record[_MUSCLE_MASS] = want; record[_FITNESS['strength_level'][3]] = 0
+    save.stage(_PHYSIQUE, obj)
+    muscle = _stat(save, name, 'currentlevel', 'muscle')
+    if muscle and muscle['value'] != level:
+        stat_obj = save.block(stats.STATS_BLOCK)
+        stats._set_typed(stat_obj, muscle['table'], muscle['index'], level, muscle['value'])
+        save.stage(stats.STATS_BLOCK, stat_obj)
+    return True
+
+
 def _stage_fitness(save, name, pending):
     entries = _fitness_entries(save, stats.all_rows(save))
     body = save.block(_PHYSIQUE)
@@ -227,11 +277,11 @@ def _stage_fitness(save, name, pending):
             record[level_key] = level
             record[points_key] = 0
             if key == 'strength_level' and type(record.get(_MUSCLE_MASS)) is int:
-                # v0.66: muscle mass = 4 x strength level in every game-written save (level 2 -> 8, 3 -> 12; Neon Tide:
-                # each level spans 4, top 16). Keep a mass already inside the new level's range, else its start.
-                lo = _MUSCLE_PER_LEVEL * level
-                if not lo <= record[_MUSCLE_MASS] < lo + _MUSCLE_PER_LEVEL or level == _FITNESS[key][4]:
-                    record[_MUSCLE_MASS] = lo
+                # v1.48: the body value is 4 x strength + weight (weight 0..3; Save Garage dev notes, Dec 2026). The game
+                # never works it out again, so a strength edit that drops the weight part leaves the body stuck (low
+                # muscle and fat, no gain or loss). Keep the weight part and move only the strength part.
+                w = weight_level(save, name)
+                record[_MUSCLE_MASS] = body_value(level, record[_MUSCLE_MASS] - _MUSCLE_PER_LEVEL * previous if w is None else w)
         current = stat_rows[0]
         stats._set_typed(stat_obj, current['table'], current['index'], level, current['value'])
         if len(stat_rows) == 3:

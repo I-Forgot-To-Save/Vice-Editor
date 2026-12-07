@@ -26,6 +26,7 @@ REASONS = {
     'waink': 'The save does not record which WAiNK spots were scanned.',
     'gangs': 'A gang clear is written in several places and hands out rewards; play it.',
     'mirror': 'Criminal Profile actions are never edited.',
+    'cards': 'Collect the cards in the game: raising the card-set count without the cards did not award it on a PS5 (Save Garage).',
 }
 
 
@@ -64,7 +65,7 @@ TROPHIES = (
     _t('spin_on_this', 'Spin On This!', B, "Finish Tyrone's last mission.", reason='story', hidden=True),
     _t('positive_mental_attitude', 'Positive Mental Attitude', B, 'Meditate at every meditation spot.', ('line', 'meditations', None)),
     _t('fair_game', 'Fair Game', B, 'Hunt a unique animal for Bret.', ('line', 'target_decks', 1)),
-    _t('dont_touch_my_deck', "Don't Touch My Deck", S, 'Complete three full card sets.', ('line', 'card_sets', 3)),
+    _t('dont_touch_my_deck', "Don't Touch My Deck", S, 'Complete three full card sets.', reason='cards'),   # v1.46 audit
     _t('you_wainker', 'You WAiNKer!', S, 'Use the WAiNK app at 100 different spots.', reason='waink'),
     _t('one_last_thing', 'One Last Thing', B, "Complete 50 of the map's challenges.", ('line', 'challenges', 50)),
     _t('hot_together', 'Hot Together', B, 'Reach 4 stars with your partner, then lose the cops.', reason='oneoff'),

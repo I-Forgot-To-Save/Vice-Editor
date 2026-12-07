@@ -75,7 +75,8 @@ def compare(before, after, inventory=True):
     rb = {(r.group, r.label): r.quantity for r in _safe(lambda: research.ammo_rows(after), [])}
     for k in sorted(ra.keys() | rb.keys()):
         if ra.get(k) != rb.get(k):
-            out.append(f"Ammo: group {k[0]} {k[1].replace('ammo_', '')} {ra.get(k, 'none')} → {rb.get(k, 'removed')}")
+            import friendly
+            out.append(f"Ammo: {friendly.who(k[0])} · {friendly.ammo(k[1])} {ra.get(k, 'none')} → {rb.get(k, 'removed')}")
     pa = {v['payload']: v['plate'] for v in _safe(lambda: vehicles.vehicles(before), []) if v['payload']}
     pb = {v['payload']: v['plate'] for v in _safe(lambda: vehicles.vehicles(after), []) if v['payload']}
     for k in sorted(pa.keys() | pb.keys()):

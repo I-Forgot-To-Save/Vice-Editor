@@ -43,9 +43,14 @@ class Gamepad(QObject):
     device = pyqtSignal(str, str)
     FIRST, REPEAT, DEAD = 0.35, 0.09, 0.5
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, defer=False):
         super().__init__(parent)
         self.pad = None; self.pads = {}; self.kind = 'keyboard'; self.name = ''; self.held = {}; self.next_scan = 0
+        self.pygame = None
+        if not defer: self.start()                     # v1.43: deferred: the window calls start() once it has drawn
+
+    def start(self):
+        if self.pygame is not None: return
         try:
             self.pygame, self.ctl = _load_sdl()
         except Exception:

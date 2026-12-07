@@ -36,9 +36,16 @@ save is never changed.
   132 page counters in our saves; edition/pack vehicles and 3 vehicles with uncertain names are never added.
 - Wear the vest (v0.67) needs a vest in the wardrobe (a vest kept only in a locker is refused).
 - Missed events (v0.67): reported to work on a Chapter 3 save; whether later chapters re-open it is unknown.
-- Plates on vehicles added by an editor (Vehicles › insert from a share code) may not show in game: another editor's
-  PS5 test (Save Garage 1.37) found plates of added cars not working yet, while plates of game-made parked cars do.
-  Change plates on cars the game itself made when you can.
+- Repair body (v1.48): writes the body value the game-written saves hold (4 x strength + weight). Save Garage's same
+  repair is not PS5-tested yet; whether the body then changes with the gym and eating again is still to be seen.
+- Call in with the phone (v1.48): adds a new garage car with a road model and the aircraft's record, the shape Save
+  Garage tested on a PS5; its preset (none) and serial come from the road car, not the aircraft. Untested with ours.
+- Saved Outfits take masks off when worn (Save Garage PS5, 6 Dec 2026); masks stay on when an outfit is worn from a car
+  trunk in the game. Don't
+  open the garage door where it is parked (it can clip and explode); a wheelchair called this way crashed a game.
+- Plates (v1.48): many car records hold a fixed plate part; the game shows that part's plate over any plate written.
+  Setting a plate (and Insert vehicle) takes it out, as Save Garage tested on a PS5 Pro. We know 768 such parts from
+  the game data; Save Garage counts 923, so a plate can still revert on a car holding one we don't know yet.
 - Vice reads JSAV v3 and supported game-level ASAV. It can rebuild an edited slot’s game-level wrapper and synchronize its `chives.dat`. A decoded JSAV slot needs an original ASAV template for ASAV export.
 - Save slots and Import summary show companion identity and header checks. Verify re-encryption return compares the separately decoded return with the export.
 - When re-encrypting with a save service, the New Account ID must equal the Previous Account ID it shows; a different ID makes every file fail to load, including untouched settings.
@@ -117,7 +124,8 @@ save is never changed.
 - Backups made before v0.20 have no recorded original name.
 
 ### v0.21
-- The plate's identity is inferred from its format across all records. Plate edits are untested in game, and the game may also keep plates somewhere else this editor has not found.
+- Plates (v1.45): the save holds each plate once (every block searched). The game keeps a new plate only on a car parked
+  in a garage spot whose record holds just the plate and a real plate (Save Garage, PS5); other cars are refused with a reason.
 - Two records in the samples share the plate "BOB  RU", which may be a default or template plate.
 - One stored vehicle has no customisation record, so it has no plate to edit.
 - Saves whose clock was edited with v0.18–v0.20 have a month one higher than intended, and their timestamp copy disagrees. v0.21 flags the disagreement when it reads the clock. Setting the clock again in v0.21 repairs it, because a clock edit rewrites all three copies.
@@ -173,8 +181,8 @@ save is never changed.
 - Controller support needs the optional `pygame` package (in requirements.txt); without it the editor runs with
   mouse and keyboard only. Pad navigation was tested with simulated button presses only; other
   pads use generic button names.
-- Focus mode (F11 / View) hides the menus until you press F11 / View again or click **Show menus**; the setting is
-  not remembered between runs.
+- Focus mode (F11 / View) hides the menus until you press F11 / View again or click **Show menus**; it is remembered
+  between runs (v1.28).
 - Styles use fonts that come with Windows 10/11 (Impact, Segoe UI, Bahnschrift, Cascadia Mono); elsewhere Qt picks a
   similar font, and the bigger headings may wrap differently.
 - Collections, Stats, Challenges, Completion, Scooter Bros, Save slots and World & location keep the older layout

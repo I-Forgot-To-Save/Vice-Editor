@@ -7,7 +7,7 @@ from its own LZ4 block gives back the identical file.
 
 Layout (all little-endian):
   0x000 'ASAV', u32 1, u32 1, u32 3 (mode), u32 flags (0x80 encrypted | 0x100 integrity), u32 0x170 (header size)
-  0x018 u32 0x170 + LZ4 block length;  0x01C u32 0x170 + JSAV length;  0x020 u64 timestamp
+  0x018 u32 0x170 + LZ4 block length;  0x01C u32 0x170 + JSAV length;  0x020 u64 save time (Unix; Continue loads the newest)
   0x028 UTF-16 title (0x100 bytes);  0x128 ASCII slot name;  0x160 u32 header checksum (seeded signed joaat,
         computed with this field zeroed);  0x168 u32 logical end (0x170 + ciphertext + 32-byte tag)
   0x170 AES-256-CTR(raw LZ4 block + PKCS#7 padding), then a 32-byte tag = SHA-256 two-pass (HMAC-style, resumed
@@ -18,6 +18,8 @@ from hmac import compare_digest
 import struct
 
 HEADER = 0x170
+NOW = None       # tests may fix the time an edited save is dated with (exports compared byte for byte)
+TIME_AT = 0x20   # v1.48: u64 Unix save time; the game's Continue loads the save with the newest one
 TAG = 32
 ENCRYPTED, INTEGRITY = 0x80, 0x100
 M32 = 0xFFFFFFFF
@@ -233,7 +235,7 @@ def header(data):
     if plain - HEADER > 64 * 1024 * 1024:
         raise AsavError('ASAV JSAV payload exceeds 64 MiB.')
     return {'payload_len': payload - HEADER, 'jsav_len': plain - HEADER, 'flags': flags, 'end': end,
-            'counter': struct.unpack_from('<I', data, 0x20)[0],
+            'counter': struct.unpack_from('<I', data, 0x20)[0], 'time': struct.unpack_from('<Q', data, TIME_AT)[0],
             'checksum_ok': checksum(data) == struct.unpack_from('<I', data, 0x160)[0]}
 
 
@@ -284,7 +286,7 @@ def encode_story(jsav, template, name):
     return encode(jsav, template, autosave=autosave)
 
 
-def encode(jsav, template, *, autosave=None, new_slot=None):
+def encode(jsav, template, *, autosave=None, new_slot=None, now=None):
     """Build a signed ASAV holding `jsav`, taking every other header field from `template` (an ASAV of the same slot).
 
     Unchanged data reuses the template's own LZ4 block, so an unedited save comes back byte-identical. The physical
@@ -303,7 +305,8 @@ def encode(jsav, template, *, autosave=None, new_slot=None):
         slot = template[0x128:0x148].split(b'\0', 1)[0]
         autosave = slot == b'SARC0015' and len(template) == 2 * 1024 * 1024
     comp = _body(template, info)
-    if len(jsav) != info['jsav_len'] or _lz4_block(comp, info['jsav_len']) != jsav:
+    edited = len(jsav) != info['jsav_len'] or _lz4_block(comp, info['jsav_len']) != jsav
+    if edited:
         comp = lz4_compress(jsav)
         if _lz4_block(comp, len(jsav)) != jsav: raise AsavError('LZ4 self-check failed.')
     pad = 16 - len(comp) % 16
@@ -314,6 +317,12 @@ def encode(jsav, template, *, autosave=None, new_slot=None):
                 or not new_slot[4:].isdigit()):
             raise AsavError('Invalid destination manual slot.')
         head[0x128:0x130] = new_slot
+    if edited:
+        # v1.48: an edited save gets the time it was edited. With the template's old time the game takes it as older
+        # than any save it wrote since, and Continue (or the next autosave) passes it by (Save Garage 1.52.0, PS5).
+        import time
+        stamp = int(now if now is not None else NOW if NOW is not None else time.time())
+        struct.pack_into('<Q', head, TIME_AT, max(stamp, info['time'] + 1))
     struct.pack_into('<I', head, 0x18, HEADER + len(comp))
     struct.pack_into('<I', head, 0x1C, HEADER + len(jsav))
     struct.pack_into('<I', head, 0x168, HEADER + len(cipher) + TAG)

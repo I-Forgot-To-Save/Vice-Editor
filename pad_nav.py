@@ -56,12 +56,13 @@ def _rect(w):
     g = w.mapToGlobal(QPoint(0, 0)); return QRect(g.x(), g.y(), w.width(), w.height())
 
 
-def move_dir(start, direction, top=None):
+def move_dir(start, direction, top=None, within=None):
     """v1.02.1: game-style move: the nearest control in `direction` on screen (not the Tab order).
     Score = distance along the direction + 3 x sideways offset, with overlap on the cross axis preferred."""
     top = top or start.window(); r = _rect(start); best = None
     for w in _candidates(top):
         if w is start or start.isAncestorOf(w) or w.isAncestorOf(start): continue
+        if within is not None and (w is within or not within.isAncestorOf(w)): continue      # v1.39: stay inside an overlay
         c = _rect(w)
         if direction == 'down':  gap = c.top() - r.bottom(); side = _offset(r.left(), r.right(), c.left(), c.right())
         elif direction == 'up':  gap = r.top() - c.bottom(); side = _offset(r.left(), r.right(), c.left(), c.right())
@@ -97,6 +98,17 @@ def handle(win, b):
         k = {'up': Qt.Key.Key_Up, 'down': Qt.Key.Key_Down, 'left': Qt.Key.Key_Left, 'right': Qt.Key.Key_Right,
              'a': Qt.Key.Key_Return, 'b': Qt.Key.Key_Escape}.get(b)
         if k is not None: key(target, k)
+        return
+    tour = getattr(win, 'tour', None)                         # v1.29 tour; v1.39 every overlay (review, checklist)
+    if tour is not None and not dialog:
+        inside = fw is not None and fw is not tour and tour.isAncestorOf(fw)
+        if b in ('up', 'down', 'left', 'right'):                 # D-pad moves between the overlay's buttons only
+            if not inside: _first(tour)
+            else: move_dir(fw, b, within=tour)
+        elif b == 'a':
+            if inside and isinstance(fw, QAbstractButton): fw.animateClick()
+            else: tour.advance()
+        elif b == 'b': tour.finish()
         return
     if b in ('lb', 'rb') and not dialog:
         if hasattr(win, 'menu_tabs') and win.menu_tabs.isVisible(): win.menu_tab(win.menu_tabs.step(-1 if b == 'lb' else 1))
@@ -147,7 +159,7 @@ def handle(win, b):
 def _first(container):
     """Focus the top-left control inside `container` (the current page, or a dialog)."""
     top = container.window()
-    inside = [w for w in _candidates(top) if container is top or container.isAncestorOf(w)]
+    inside = [w for w in _candidates(top) if w is not container and (container is top or container.isAncestorOf(w))]
     if not inside: return None
     w = min(inside, key=lambda x: (_rect(x).top() // 12, _rect(x).left()))
     w.setFocus(Qt.FocusReason.TabFocusReason); reveal(w); return w
@@ -155,6 +167,7 @@ def _first(container):
 
 def scroll_page(win, dy):
     page = win.stack.currentWidget() if hasattr(win, 'stack') else None
+    if getattr(win, 'tour', None) is not None: page = win.tour       # v1.39: the right stick scrolls an open overlay
     area = page if isinstance(page, QScrollArea) else (page.findChild(QScrollArea) if page else None)
     if area is not None:
         bar = area.verticalScrollBar(); bar.setValue(bar.value() + int(dy * 28))

@@ -1,7 +1,7 @@
 """One-click "fill up" for the current snapshot, within known limits only (no new records):
 wallets to their capacity, bank accounts to current box capacity, existing ammunition to observed full, and
 (v0.66) carried consumables to the most a character carries (the game's pocket stack limit; existing records only)."""
-import money, research
+import money, research, friendly
 from inventory import BLOCK
 
 
@@ -15,11 +15,11 @@ def plan(save, kind=None, *, extended=False):
     if kind in (None, 'ammo'):
         for r in research.ammo_rows(save):
             cap = research.AMMO[r.item & 0xffffffff][1]
-            if cap and r.quantity < cap: steps.append(('ammo', r.group, r.label, r.quantity, cap, f'group {r.group} {r.label[5:]}'))
+            if cap and r.quantity < cap: steps.append(('ammo', r.group, r.label, r.quantity, cap, f'{friendly.who(r.group)} · {friendly.ammo(r.label)}'))
     if kind in (None, 'consumables'):
         for r, label, cap in consumable_rows(save):
             if r.quantity < cap: steps.append(('consumable', r.group, (r.owner, r.section, r.uid), r.quantity, cap,
-                                               f'group {r.group} {label}'))
+                                               f'{friendly.who(r.group)} · {label}'))
     return steps
 
 

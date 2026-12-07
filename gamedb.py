@@ -6,7 +6,7 @@ import csv, importlib, os, re, sqlite3
 MODULES = (('catalog_data', 'Catalog'), ('challenge_data', 'Challenges'), ('collectible_data', 'Collectibles'),
            ('item_data', 'Items'), ('map_data', 'Map'), ('money_data', 'Money'), ('ped_data', 'Peds'),
            ('stat_names_data', 'Statistics'), ('vehicle_parts_data', 'Vehicle parts'), ('weapon_add_data', 'Weapons'),
-           ('weapon_parts_data', 'Weapon parts'), ('vehicle_models_data', 'Vehicle models'),
+           ('weapon_parts_data', 'Weapon parts'), ('vehicle_models_data', 'Vehicle models'), ('vehicle_models_extra_data', 'More vehicle models'),
            ('clothing_data', 'Clothing'), ('names', 'Names'),
            ('hashdb_structure_data', 'Save hashes'))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,6 +44,7 @@ SPEC = {
     ('catalog_data', 'UNLOCKS'): ['Unlock'], ('catalog_data', 'GARAGES'): ['Garage'],
     ('catalog_data', 'VEHICLE_MODELS'): ['Id', 'Name', 'Class'],
     ('vehicle_models_data', 'ALL_VEHICLE_MODELS'): ['Id', 'Name', 'Class', 'Collection id'],
+    ('vehicle_models_extra_data', 'EXTRA_VEHICLE_MODELS'): ['Id', 'Name', 'Class', 'Internal name'],
     ('challenge_data', 'CHALLENGES'): ['Id', 'Internal name', 'Group', 'Title', 'Description'],
     ('challenge_data', 'GROUPS'): ['Id', 'Group'],
     ('collectible_data', 'COLLECTIBLES'): ['Id', 'Name', 'Category', 'Kind', 'Position'],

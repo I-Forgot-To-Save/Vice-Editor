@@ -355,6 +355,10 @@ QLabel#detailvalue {font-size:15px;font-weight:700;color:$text;background:transp
 QFrame#detailpanel QLabel#platebadge, QLabel#platebadge {background:#f4f1e8;color:#16244a;border:3px solid #16244a;font-family:Consolas;font-size:22px;font-weight:900;letter-spacing:3px;padding:6px 16px;min-width:150px;}
 QTableView#bigrows, QListWidget#bigrows {font-size:16px;font-weight:600;}
 QListWidget#bigrows::item {padding:8px 10px;}
+QListWidget#sectionlist {background:$card;border:none;font-family:Impact;font-size:22px;text-transform:uppercase;outline:none;}
+QListWidget#sectionlist::item {padding:12px 18px;color:$muted;border-left:4px solid transparent;}
+QListWidget#sectionlist::item:hover {color:$text;}
+QListWidget#sectionlist::item:selected {background:$a1;color:$on_accent;border-left:4px solid #ffffff;}
 QTableView#bigrows::item {padding-left:10px;}
 QLabel#fieldlabel {color:$muted;font-size:11px;font-weight:800;letter-spacing:2px;background:transparent;}
 QLabel#muted {color:$muted;}

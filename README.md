@@ -1,4 +1,4 @@
-# Vice Save Editor — GTA VI v1.20 (research preview)
+# Vice Save Editor — GTA VI v1.48 (research preview)
 Created by iforgottosave. An unofficial, offline story-mode editor for GTA VI story saves (JSAV v3 and supported game-level ASAV).
 
 **Before you start:** this is a research preview. No feature is guaranteed to work on a console. Keep the original
@@ -216,51 +216,81 @@ trophies with your progress and sets the save progress behind the 14 the save ca
 trophy itself). **Missed events** (experimental) re-offers the Chapter 3 1010 x Grotti Collab.
 
 ## What's new
-### v1.20
-- **Unlocks & cheats is now an unlocks screen.** A banner shows "40 / 127 UNLOCKED" with a progress bar. The list
-  sits on the left; the panel shows the one you picked (category, name, UNLOCKED / LOCKED) or, when you pick several,
-  "3 SELECTED" with how many of them are unlocked. Unlock / Lock selected sit right there (only the one that applies
-  is enabled); Unlock everything shown and Unlock activity menus are at the bottom of the panel.
-- Your picks stay picked after Unlock / Lock (they used to clear).
+### v1.48
+- **Repair body (Character condition).** Strength edits from older editors (ours before v1.48 among them) could leave
+  the body value out of step with strength and weight; the game keeps it, so the character stops gaining or losing
+  muscle and fat. Is it ready? now warns about it, and Repair body writes 4 x strength + weight from the save's own
+  levels. One of our older samples had it on both characters, in saves the game had written again since.
+- **Edited saves are dated now.** The game's Continue loads the save with the newest time in its header. Exports kept
+  the original save's time, so the game took an edited save as older than anything it had saved since, and the next
+  autosave could pass it by (found by Save Garage, 1.52.0). An edited slot now gets the time of the export; an
+  unedited one stays byte for byte.
+- **More edits confirmed by players on a PS5** (Save Garage's tests, same method): shooting-range gold, Lucia's
+  story hair, the 1010 x Grotti re-offer; Is it ready? no longer lists them as untested.
+- **Call in with the phone (Vehicles).** Adds a car beside one parked in your garage (same model, next free space)
+  that brings an aircraft or military vehicle when you call it with the phone; the app shows it under the car's name
+  and your car stays as it is. This needs a record the game wrote for
+  that vehicle, from this file or another decrypted save. Call it outside in an open area, and don't open the garage
+  door where it's parked: it can clip and explode. Save Garage players confirmed it on a PS5 for helicopters, planes,
+  military vehicles and tanks. Ours has the same shape; its preset and serial come from the road car.
+- **17 more vehicles** the game has outside the collections, now in the model list and the game database: Wheelchair
+  (marked "might crash game": one called this way crashed a player's game), Police Maverick, Dorado, Double-T,
+  Vigero ZX Convertible, Marshall, Pulsebike, D7700, '95 Bison, two Ambulances, Bombora, Hemming, two inflatables,
+  Spreader and Voyager.
+- **Plates stick on more cars.** Some car records hold a fixed plate part (768 known from the game data). The game
+  shows that part's plate and writes it back over any plate you set, which is why some plate edits did nothing in
+  the game. Setting a plate now takes the part out, as Save Garage tested on a PS5 Pro (6 Dec 2026). Insert vehicle
+  does the same, so an added car shows its NEW1 plate and can be renamed.
+- **Strength edits no longer flatten the body.** The game keeps one body value, 4 x strength + weight, and never
+  works it out again. Changing strength used to reset the weight part to 0 (always at the top level), which can leave
+  a character unable to gain or lose muscle or fat (found by Save Garage, Dec 2026). The weight part is now kept.
+- **Untested amounts count as untested.** Checking above $1,985,000 or savings above $2,000,000 (the most seen
+  working on a PS5), and condition values past the normal maximum (Extended limits), now show in Is it ready? as
+  not tried on a console.
+- **Goals are as sure as their weakest step.** Ready to Play and 100% Push name their untested steps (Fill up,
+  Complete checklist); Everything Found lists its collections and collectibles steps.
 
-### v1.19
-- **Recent saves on the start screen.** The last five saves you opened are listed under Open save… (newest first;
-  files that are gone are skipped). Click one, or pick it with the controller, to open it through the usual ZIP picker.
-  The list lives in this PC's settings only.
-- **Bigger Overview numbers.** Cash, balances, unlocks, collections and the rest on the Overview cards use the same
-  large display numbers as Money & banking.
+### v1.47
+- **Is it ready? says which edits are untested.** A new row, Tested in the game?, lists the edits you made that
+  nobody has tried on a console yet, so you can test those one at a time on a save you can lose. Edits another
+  editor has confirmed on a PS5 with the same method (plates on parked cars, cheats, the clock, the map and more)
+  are not listed.
 
-### v1.18
-- **The new screens fit every style.** Checked Vehicles, Weapons, Wardrobe, Pocket & tools, Missions and Money in the
-  Cartoon, Poster, Pixel, Outline and Phone looks. Fixed a dark strip behind button groups inside the panels and a
-  cut-off More button in Pixel; status chips, count boxes, quick-add buttons, the plate badge and progress bars now
-  take each style's shape (rounded in Phone, outlined in Cartoon and Outline).
+### v1.46
+- **The editor says where the game won't keep an edit** (from Save Garage's PS5 tests):
+  - Max all mentions that Lucia's criminal profile may stay as the story set it, and that armour only shows
+    while a vest is worn.
+  - "Don't Touch My Deck" is no longer set: raising the card-set count without the cards didn't award it on a PS5.
+    Marking trading cards found says the game does not give you the cards.
+  - Go there (Collectibles) warns that a spot on a roof, upper floor or bridge can load you underneath it.
+  - Setting a story-flow unlock says that, ahead of the story, it can keep that task from starting.
 
-### Also since v0.93
-- v1.17: Money & banking reads at a glance
-- v1.16: Missions is now a mission screen
-- v1.15: Player model is now a character-select screen
-- v1.14: Collectibles is now a collectibles screen
-- v1.13: Pocket & tools is now a pocket screen
-- v1.12: Weapons is now an armoury screen
-- v1.11: Wardrobe is now a wardrobe screen
-- v1.10: Vehicles is now a garage screen
-- v1.09: Focus mode: only the page
-- v1.08: Five new style families, not just colours
-- v1.07: Controller in the ZIP window
-- v1.06: 27 more looks, 32 in all
-- v1.05: Themes page
-- v1.04: Opening a ZIP shows what is inside it first
-- v1.03: Controller moves like a game menu now
-- v1.02: Controller support
-- v1.01: New look: Vice Menu
-- v1.00: Take off items worn outside the outfit
-- v0.99: Camo & finish
-- v0.98: Game save spots
-- v0.97: Lucia's story hair
-- v0.96: Remove tracker
-- v0.95: Fix: Raul won't call Lucia
-- v0.94: Cheats before the ending
+### Also since v1.20
+- v1.45: Plates that don't change in the game
+- v1.44: Top bar fits in every look
+- v1.43: Starts about four times faster
+- v1.42: Compare saves shows cards
+- v1.41: Is it ready?
+- v1.40: Search finds things to do
+- v1.39: Controller in the overlays
+- v1.38: Plain words instead of codes
+- v1.37: Inventory is a game screen
+- v1.36: No more pop-up boxes
+- v1.35: Live 100% checklist
+- v1.34: Update check (off until set up)
+- v1.33: Edits survive a crash
+- v1.32: Save › Backups
+- v1.31: Review changes shows cards
+- v1.30: Goals on the Overview
+- v1.29: A first-run tour
+- v1.28: The editor remembers how you left it
+- v1.27: World & location is now a settings screen
+- v1.26: Save slots is now a save-select screen
+- v1.25: Scooter Bros is now a garage app screen
+- v1.24: Completion is now a checklist screen
+- v1.23: Stats is now a stats screen
+- v1.22: Challenges is now a challenges screen
+- v1.21: Collections is now a collections screen
 
 ## Known limitations
 See KNOWN_ISSUES.md. Full history: CHANGELOG.md.

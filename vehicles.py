@@ -5,7 +5,7 @@ Evidence (both snapshots): every payload's section 7 is 8 printable characters i
 ("NSC 6690", "DQ8  27S"); vehicle column 0xD65B1F97 references payload ids; each payload carries a
 CRC-32 of its bytes in 0x5405A4F4. Plate edits rewrite the same 8 bytes and recompute that CRC.
 """
-import re, zlib
+import re, struct, zlib
 from binary_research import parse
 from jsav import joaat
 from inventory import BLOCK, groups, records
@@ -34,7 +34,8 @@ def payloads(save):
         raw = bytes(row[P_DATA]['$data']); info = parse(raw, row[P_CRC])
         sec = info['sections'].get(PLATE_TAG)
         plate = raw[sec['offset']:sec['offset'] + sec['length']] if sec else None
-        out[row[P_ID] & 0xffffffff] = {'plate': plate.decode('ascii', 'replace') if plate is not None else None, 'bytes': len(raw)}
+        out[row[P_ID] & 0xffffffff] = {'plate': plate.decode('ascii', 'replace') if plate is not None else None, 'bytes': len(raw),
+                                       'sections': sorted(info['sections']), 'built': record_model(raw)}
     return out
 
 
@@ -55,7 +56,76 @@ def vehicles(save):
             result.append({'preset': f'{preset:08X}' if preset else None, 'group': gi, 'uid': r.uid, 'model': f'{r.item & 0xffffffff:08X}', 'model_name': model_name(r.item),
                            'slot': hash_name(r.secondary, label(r.secondary)), 'storage': label(p.item) if p else '?',
                            'payload': f'{ref:08X}' if ref else None, 'plate': plates.get(ref, {}).get('plate') if ref else None})
+    shared = {}
+    for v in result:
+        if v['payload']: shared[v['payload']] = shared.get(v['payload'], 0) + 1
+    for v in result:
+        info = plates.get(int(v['payload'], 16), {}) if v['payload'] else {}
+        v['plate_why'] = plate_why(v, info.get('sections'), shared.get(v['payload'], 0) > 1)
+        b = info.get('built')   # v1.48: a road car whose record is another class's build comes as that vehicle when called
+        v['calls_in'] = b[1] if b and b[2] in CALLABLE and b[0] != int(v['model'], 16) else None
     return result
+
+
+# v1.48 phone call (Save Garage 1.53, PS5 tests by a community tester): a new garage car whose inventory model is a
+# road car, so the phone app lists and delivers it under that name, but whose record (the customisation payload) is an
+# aircraft's or military vehicle's own build; called outside in an open area, that vehicle comes. Tested: helicopters,
+# planes, military vehicles and tanks. Opening the garage door where it is parked can make it clip and explode.
+# The edit itself is vehicle_share.call_in.
+CALLABLE = ('PROG_VEHICLES_AIRCRAFT', 'PROG_VEHICLES_SERVICE_MILITARY')
+MODEL_AT = 20   # the record header's model hash: joaat(internal name), e.g. banshee c1e908d2
+
+
+def record_model(raw):
+    """(model id, name, class) of the vehicle a record was built for, or None if the hash is unknown."""
+    if len(raw) < MODEL_AT + 4: return None
+    h = struct.unpack_from('<I', raw, MODEL_AT)[0]
+    global _BUILT
+    if _BUILT is None: _BUILT = {joaat(n): (m, t, c) for m, t, c, n in all_models()}
+    return _BUILT.get(h)
+
+
+_BUILT = None
+
+
+def call_donors(saves):
+    """Records the game wrote for an aircraft or military vehicle (or a WARN model) in the given {name: Save} snapshots:
+    [{'label', 'raw', 'model', 'name', 'source'}], one per distinct record."""
+    out, seen = [], set()
+    for sname, s in saves.items():
+        try: rows = _rows(s.block(PAYLOAD_BLOCK))
+        except (KeyError, TypeError, ValueError): continue
+        for row in rows:
+            raw = bytes(row[P_DATA]['$data']); b = record_model(raw)
+            if not b or not (b[2] in CALLABLE or b[0] in WARN) or raw in seen: continue
+            try: parse(raw, row[P_CRC] & 0xffffffff)
+            except ValueError: continue
+            seen.add(raw)
+            out.append({'label': b[1] + (f' ({WARN[b[0]]})' if b[0] in WARN else ''), 'raw': raw, 'model': b[0], 'name': b[1], 'source': sname})
+    return sorted(out, key=lambda d: d['label'].lower())
+
+
+PLACEHOLDER = 'BOB  RU'
+PLATE_WHY = {   # v1.45: why the game would ignore a plate edit (Save Garage's PS5 test, title update 930.087.001)
+    'no_record': 'This car has no plate record yet; the game makes one the first time it spawns.',
+    'storage': 'Personal and edition cars keep the plate the game gives them; park the car in a garage first.',
+    'street_record': 'The game is not keeping this car in a garage spot, so it swaps the plate back on the next save. '
+                     'Park it in a garage, save in the game, then edit that save.',
+    'placeholder': "This car still has the game's stand-in plate (BOB RU); park it in a garage in the game until it "
+                   'gets a real plate, then edit that save.',
+    'shared': 'Two cars share this plate record, so a change would hit both; left alone.',
+}
+
+
+def plate_why(v, sections, shared=False):
+    """None when a plate edit sticks in the game, else a PLATE_WHY key. Sticks only for a car in a garage spot
+    whose record is in garage form (the plate section alone) and holds a real plate (Save Garage, PS5 test)."""
+    if not v.get('payload') or v.get('plate') is None: return 'no_record'
+    if 'vehicle_storage_' in (v.get('storage') or ''): return 'storage'
+    if sections is not None and list(sections) != [PLATE_TAG]: return 'street_record'
+    if (v.get('plate') or '').rstrip() == PLACEHOLDER: return 'placeholder'
+    if shared: return 'shared'
+    return None
 
 
 def plate_layout(text):
@@ -82,6 +152,33 @@ def plate_bytes(text):
     return text.encode('ascii')
 
 
+WORDS_AT = 26   # v1.48: tag 1 = the record's part words: (tag 1, size 4 + 4 x count, flag 0, count, words...)
+
+
+def plate_words(raw):
+    """The plate_text parts a record's word list holds (the game shows their fixed plate over the plate section)."""
+    from vehicle_plate_words_data import PLATE_WORDS
+    tag, size, _flag, count = struct.unpack_from('<4I', raw, WORDS_AT)
+    if tag != 1 or size != 4 + 4 * count: return []
+    return [w for w in struct.unpack_from(f'<{count}I', raw, WORDS_AT + 16) if w in PLATE_WORDS]
+
+
+def drop_plate_words(raw):
+    """(record bytes without its plate_text parts, how many went). Fixes the record length, the tag-1 size and the
+    word count; the caller works out the CRC-32 again. Save Garage PS5 Pro test (6 Dec 2026): with the part gone the
+    game showed the written plate and kept it in its own re-save."""
+    raw = bytes(raw)
+    if not plate_words(raw): return raw, 0
+    from vehicle_plate_words_data import PLATE_WORDS
+    _tag, size, _flag, count = struct.unpack_from('<4I', raw, WORDS_AT)
+    words = struct.unpack_from(f'<{count}I', raw, WORDS_AT + 16)
+    keep = [w for w in words if w not in PLATE_WORDS]
+    end = WORDS_AT + 16 + 4 * count
+    out = bytearray(raw[:WORDS_AT] + struct.pack(f'<4I{len(keep)}I', 1, 4 + 4 * len(keep), _flag, len(keep), *keep) + raw[end:])
+    struct.pack_into('<I', out, 0, len(out))
+    return bytes(out), count - len(keep)
+
+
 def set_plate(save, payload_id, text):
     new = plate_bytes(text)
     obj = save.block(PAYLOAD_BLOCK)
@@ -91,13 +188,15 @@ def set_plate(save, payload_id, text):
     sec = parse(bytes(raw), row[P_CRC])['sections'].get(PLATE_TAG)
     if not sec or sec['length'] != 8: raise ValueError('Payload has no 8-byte plate section')
     raw[sec['offset']:sec['offset'] + 8] = new
+    raw, dropped = drop_plate_words(raw)   # v1.48: a plate_text part would show its own plate instead
+    raw = bytearray(raw)
     crc = zlib.crc32(bytes(raw))
     old_crc = row[P_CRC]
     row[P_CRC] = crc - 2**32 if old_crc < 0 and crc > 2**31 - 1 else crc
     row[P_DATA]['$data'] = list(raw)
     parse(bytes(raw), crc)
     save.stage(PAYLOAD_BLOCK, obj)
-    return f'Plate {payload_id:08X} set to "{new.decode()}"'
+    return f'Plate {payload_id:08X} set to "{new.decode()}"' + (' (its fixed plate part taken out)' if dropped else '')
 
 
 ROAD = ('PROG_VEHICLES_CARS', 'PROG_VEHICLES_BIKES', 'PROG_VEHICLES_VANS')
@@ -109,18 +208,28 @@ def swap_models(road_only=False):
     if road_only:
         from catalog_data import VEHICLE_MODELS   # the v0.28 list (same models as the road classes below)
         return list(VEHICLE_MODELS)
+    return [(m, n, c) for m, n, c, _ in all_models()]
+
+
+def all_models():
+    """Every vehicle (model id, name, class, internal name): the discoverable list plus v1.48's extras (wheelchair...)."""
     from vehicle_models_data import ALL_VEHICLE_MODELS
-    return [(m, n, c) for m, n, c, _ in ALL_VEHICLE_MODELS]
+    from vehicle_models_extra_data import EXTRA_VEHICLE_MODELS
+    return ALL_VEHICLE_MODELS + EXTRA_VEHICLE_MODELS
+
+
+# v1.48: shown beside the model wherever it is offered. A wheelchair called with the phone crashed a player's game
+# (Save Garage, Discord 7 Dec 2026).
+WARN = {0x75ADB811: 'might crash game'}
 
 
 def model_picker_entries(models):
     """Display searchable names, internal identifiers, and exact save hashes."""
-    from vehicle_models_data import ALL_VEHICLE_MODELS
-    tokens = {ident: token for ident, _, _, token in ALL_VEHICLE_MODELS}
+    tokens = {ident: token for ident, _, _, token in all_models()}
     entries = []
     for index, (ident, name, category) in enumerate(models):
         group = category.removeprefix('PROG_VEHICLES_').replace('_', ' ').title()
-        parts = [name]
+        parts = [name + (f' ({WARN[ident]})' if ident in WARN else '')]
         token = tokens.get(ident)
         if token and token.casefold() != name.casefold():
             parts.append(token)
@@ -146,6 +255,17 @@ def swap_model(save, group, uid, model):
     if len(rows) != 1: raise ValueError('Vehicle not found; refresh the vehicle list')
     r = rows[0]
     if (r.item & 0xffffffff) == model: return False
+    cls = next((c for m, _, c in swap_models() if m == model), None)
+    if cls in ('PROG_VEHICLES_AIRCRAFT', 'PROG_VEHICLES_WATERCRAFT'):
+        # v1.45: aircraft and boats are not delivered from a car garage (Save Garage / Neon Tide, PS5); only allow the
+        # swap where the game already keeps one of that class (same rule as vehicle_share._check_storage for inserts)
+        here = next((v for v in vehicles(save) if v['group'] == group and v['uid'] == uid), None)
+        same = [v for v in vehicles(save) if here and v['uid'] != uid and v['group'] == group and v['storage'] == here['storage']
+                and next((c for m, _, c in swap_models() if m == int(v['model'], 16)), None) == cls]
+        if not same:
+            kind = 'an aircraft' if cls.endswith('AIRCRAFT') else 'a boat'
+            raise ValueError(f"The game doesn't deliver {kind} from this storage (it only keeps them where it already parks one). "
+                             'Pick a car, bike or van, or a vehicle stored where your aircraft or boats are.')
     col = groups(obj)[group][VEHICLE_TABLE]['$0xbe8e255c']['$data']
     col[r.index] = model if col[r.index] >= 0 else model - 2**32 if model >= 2**31 else model
     save.stage(BLOCK, obj)

@@ -10,6 +10,7 @@ QPushButton#quickadd {border-left:none;border-radius:10px;}
 QProgressBar#bigbar, QProgressBar#bigbar::chunk {border-radius:4px;}
 QFrame#detailpanel {border-top:none;border-radius:20px;}
 QLabel#detailtitle {font-family:"$head";font-weight:900;}
+QListWidget#sectionlist {font-family:"$head";font-weight:900;font-size:18px;}
 QLabel#heading {font-style:normal;}
 QPushButton#menutab {border-radius:16px;padding:8px 20px;margin:0 2px;}
 QPushButton#menutab:checked {background:$a1;color:$on_accent;}
@@ -41,6 +42,7 @@ QProgressBar#bigbar {background:#fff0d6;border:2px solid #17171c;border-radius:5
 QProgressBar#bigbar::chunk {background:$a1;border-radius:3px;}
 QFrame#detailpanel {background:#ffffff;border:3px solid #17171c;border-radius:18px;}
 QLabel#detailtitle {font-family:"$head";font-weight:900;}
+QListWidget#sectionlist {font-family:"$head";font-weight:900;font-size:18px;}
 QLabel#heading {font-style:normal;color:#17171c;}
 QFrame#card, QFrame#stat {background:$card;border:3px solid #17171c;border-radius:16px;}
 QFrame#rail {background:$card2;border:none;border-right:3px solid #17171c;}
@@ -106,6 +108,7 @@ QTabBar::tab:selected {background:$a1;color:$on_accent;border-color:$a1;}
 'pixel': Template("""
 QFrame#detailpanel {border:2px solid $a1;border-top:8px solid $a1;}
 QLabel#detailtitle {font-family:"$head";font-weight:900;}
+QListWidget#sectionlist {font-family:"$head";font-weight:900;font-size:18px;}
 QLabel#heading {font-style:normal;color:$a1;}
 QFrame#card, QFrame#stat {background:$card;border:2px solid $a1;}
 QFrame#rail {border-top:none;border-right:2px solid $a1;}
@@ -131,6 +134,7 @@ QFrame#detailpanel QLabel#statechip, QLabel#statechip {background:transparent;bo
 QFrame#detailpanel QLabel#statechip[found="true"], QLabel#statechip[found="true"] {background:transparent;color:$a1;border:2px solid $a1;}
 QFrame#detailpanel {background:transparent;border:2px solid $a1;border-radius:4px;}
 QLabel#detailtitle {font-family:"$head";font-weight:900;}
+QListWidget#sectionlist {font-family:"$head";font-weight:900;font-size:18px;}
 QLabel#heading {font-style:normal;color:$a1;}
 QFrame#card, QFrame#stat {background:transparent;border:2px solid $a1;border-radius:4px;}
 QFrame#rail {background:transparent;border-top:none;border-right:2px solid $a1;}

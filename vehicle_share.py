@@ -95,9 +95,7 @@ def share_code(save, group, uid):
         rows = [r for r in vehicles._rows(save.block(vehicles.PAYLOAD_BLOCK)) if r[vehicles.P_ID] & 0xffffffff == ref]
         if len(rows) != 1: raise ValueError('Vehicle customisation not found')
         payload = bytes(rows[0][vehicles.P_DATA]['$data']).hex()
-    doc = {'v': 1, 'cols': cols, 'payload': payload}
-    raw = zlib.compress(json.dumps(doc, separators=(',', ':')).encode(), 9)
-    return PREFIX + base64.urlsafe_b64encode(raw).decode().rstrip('=')
+    return _encode({'v': 1, 'cols': cols, 'payload': payload})
 
 
 def read_code(code):
@@ -145,8 +143,7 @@ SPECIAL_CLASSES = ('PROG_VEHICLES_AIRCRAFT', 'PROG_VEHICLES_WATERCRAFT')
 
 
 def _model_class(item):
-    from vehicle_models_data import ALL_VEHICLE_MODELS
-    return next((c for h, _, c, _ in ALL_VEHICLE_MODELS if h == item & 0xffffffff), None)
+    return next((c for h, _, c, _ in vehicles.all_models() if h == item & 0xffffffff), None)
 
 
 def _check_storage(save, doc, group, parent_guid):
@@ -158,6 +155,43 @@ def _check_storage(save, doc, group, parent_guid):
         if _col(groups(save.block(BLOCK))[group], '$0xd558e4da')[_col(t, COL_PARENT)[i]] == parent_guid: return
     kind = 'an aircraft' if cls.endswith('AIRCRAFT') else 'a boat'
     raise ValueError(f"This code holds {kind}, which doesn't spawn from a car garage. Pick a storage that already holds {kind}.")
+
+
+def _encode(doc):
+    raw = zlib.compress(json.dumps(doc, separators=(',', ':')).encode(), 9)
+    return PREFIX + base64.urlsafe_b64encode(raw).decode().rstrip('=')
+
+
+def call_in(save, group, uid, raw):
+    """v1.48, Save Garage's PS5-tested shape: add a NEW vehicle beside a road car parked in a garage, with that car's model
+    (the phone app lists and delivers it under the car's name) and the donor's record, an aircraft's or military
+    vehicle's own build, which is what comes when it is called. No preset (the aircraft's own is not known: 0, as the
+    game writes for none); no parts rows. The car itself is left as it is. Returns a description."""
+    raw = bytes(raw); b = vehicles.record_model(raw)
+    if not b or not (b[2] in vehicles.CALLABLE or b[0] in vehicles.WARN): raise ValueError('That record is not an aircraft or military vehicle')
+    v = next((x for x in vehicles.vehicles(save) if x['group'] == group and x['uid'] == uid), None)
+    if v is None: raise ValueError('Vehicle not found; refresh the vehicle list')
+    if int(v['model'], 16) not in {m for m, _, _ in vehicles.swap_models(True)}:
+        raise ValueError('Pick a car, bike or van: the phone app delivers road vehicles')
+    if 'garage_' not in v['storage'] or 'vehicle_storage_' in v['storage']:
+        raise ValueError('Pick a car parked in one of your garages (Move to garage first if it is a personal or edition car, or out on the street)')
+    vehicles.parse(raw, zlib.crc32(raw))
+    obj = save.block(BLOCK); gs = groups(obj); t = gs[group][vehicles.VEHICLE_TABLE]; i = _row(t, uid)
+    parent = _col(gs[group], '$0xd558e4da')[_col(t, COL_PARENT)[i]]
+    used = {space_number(x['slot']) for x in vehicles.vehicles(save)
+            if x['group'] == group and _col(gs[group], '$0xd558e4da')[_col(t, COL_PARENT)[_row(t, x['uid'])]] == parent}
+    free = [n for n in SPACES if n not in used]
+    if not free: raise ValueError('That garage has no free space (the game uses spaces 0, 1, 2 and 13); move a car out first')
+    doc = read_code(share_code(save, group, uid))
+    doc['payload'] = raw.hex()
+    for k in (STOCK_CONFIG, NAMED_PRESET):
+        if k in doc['cols']: doc['cols'][k] = 0
+    insert_code(save, _encode(doc), group, parent, free[0])
+    return f"Added a {v['model_name']} that calls in a {b[1]} (space {free[0]} of {friendly(v['storage'])})"
+
+
+def friendly(storage):
+    return storage.split(' ', 1)[-1]
 
 
 def insert_code(save, code, group, parent_guid, space=0):
@@ -182,6 +216,7 @@ def insert_code(save, code, group, parent_guid, space=0):
         if plate and plate['length'] == 8:
             offset = plate['offset']
             data = data[:offset] + vehicles.plate_bytes('NEW1') + data[offset + 8:]
+            data = vehicles.drop_plate_words(data)[0]   # v1.48: else the game shows the part's fixed plate
         crc = zlib.crc32(data)
         prow = {vehicles.P_ID: new_id - 2**32 if new_id > 2**31 - 1 else new_id, '$0x68c27e33': 1,
                 vehicles.P_CRC: crc, vehicles.P_DATA: {'$content': 'char_array', '$data': list(data)}}
